@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Orca IntelliSense</title>
+  <title>JumpFin</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./picker.css">
   <link rel="stylesheet" href="./palette.css">
@@ -30,8 +30,12 @@
     <button id="find-file" class="file-search" data-icon="search" title="Find file by name or path (Cmd+Shift+O / Ctrl+Shift+N)" disabled><span>Find File</span><kbd id="file-shortcut">⌘⇧O</kbd></button>
     <select id="syntax-palette" aria-label="Code color palette" title="Code color palette"></select>
   </nav>
+  <aside class="trust-bar" id="trust" hidden>
+    <span>Syntax only. Analysis can run build scripts and plugins in <bdi id="trust-root"></bdi> under your account.</span>
+    <button id="approve" type="button" title="Enable analysis for this workspace until the worker stops">Trust workspace</button>
+  </aside>
   <main id="editor" class="editor" aria-label="Code editor area"></main>
-  <footer id="status" class="status" role="status" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="status-text">Connecting to Orca IntelliSense…</span><span id="path" class="path"></span><span id="language-name" class="language-name">Java</span></footer>
+  <footer id="status" class="status" role="status" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="status-text">Connecting to JumpFin…</span><span id="path" class="path"></span><span id="language-name" class="language-name">Java</span></footer>
   <section id="virtual" class="virtual" role="dialog" aria-label="Read-only source code" aria-modal="true">
     <header><span data-icon="file"></span><strong id="virtual-title">Source Preview</strong><span class="readonly-label">Read-only</span><button id="close-virtual" class="icon-button" data-icon="close" aria-label="Close source preview" title="Close (Esc)"></button></header>
     <div id="virtual-editor" class="editor"></div>

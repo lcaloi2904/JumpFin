@@ -21,11 +21,10 @@ export function pickWorkspace(context: FocusedContext, workspaces: readonly List
   return byName.length === 1 ? byName[0] : undefined;
 }
 
-export async function hostActiveWorkspace(host: OrcaWorkerApi['host'], log: (message: string) => void): Promise<Workspace | undefined> {
+export async function hostActiveWorkspace(host: OrcaWorkerApi['host']): Promise<Workspace | undefined> {
   if (!host.has('workspace.list') || !host.has('workspace.readContext')) return undefined;
   const [context, list] = await Promise.all([host.call('workspace.readContext'), host.call('workspace.list')]);
   const picked = pickWorkspace(context, list.workspaces);
-  log(`Orca API: focused id=${context?.workspaceId ?? '-'} name=${context?.displayName ?? '-'} branch=${context?.branch ?? '-'} | ${list.workspaces.length} workspaces | picked=${picked?.id ?? 'none'}`);
   if (!picked) return undefined;
   // `path:` is a selector the CLI understands too, so the fallback keeps working with this workspace.
   return { root: await realpath(picked.path), selector: `path:${picked.path}`, hostWorkspaceId: picked.id };

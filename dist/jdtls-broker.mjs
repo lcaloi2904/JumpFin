@@ -3292,6 +3292,8 @@ var import_node = __toESM(require_node(), 1);
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+var MAX_PENDING_CONNECTIONS = 8;
+var HELLO_TIMEOUT_MS = 5e3;
 var spec = JSON.parse(readFileSync(process.argv[2], "utf8"));
 var token = readFileSync(spec.tokenFile, "utf8").trim();
 function log(message) {
@@ -3307,6 +3309,7 @@ var isNotification = (m) => typeof m.method === "string" && (m.id === void 0 || 
 var jdt;
 var toJdt;
 var client;
+var pendingHello = /* @__PURE__ */ new Map();
 var nextId = 1;
 var routes = /* @__PURE__ */ new Map();
 var serverPending = /* @__PURE__ */ new Map();
@@ -3320,11 +3323,11 @@ var idleTimer;
 var stopping = false;
 function send(target, message) {
   if (!target || target.closed) return;
-  target.writer.write({ jsonrpc: "2.0", ...message }).catch(() => {
+  return target.writer.write({ jsonrpc: "2.0", ...message }).catch(() => {
   });
 }
 function toServer(message) {
-  toJdt?.write({ jsonrpc: "2.0", ...message }).catch((error) => log(`write to JDT failed: ${error}`));
+  toJdt?.write({ jsonrpc: "2.0", ...message }).catch(() => log("write to JDT failed"));
 }
 function answerLocally(message) {
   let result = null;
@@ -3336,13 +3339,21 @@ function answerLocally(message) {
 function startIdle() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    log(`no worker for ${spec.idleMs} ms, stopping`);
+    log("no worker before the idle deadline; stopping");
     void terminate();
   }, spec.idleMs);
+}
+function clearHello(target) {
+  const timer = pendingHello.get(target);
+  if (timer) {
+    clearTimeout(timer);
+    pendingHello.delete(target);
+  }
 }
 function detach(target, reason) {
   if (target.closed) return;
   target.closed = true;
+  clearHello(target);
   target.socket.destroy();
   if (client !== target) return;
   client = void 0;
@@ -3352,23 +3363,26 @@ function detach(target, reason) {
   serverPending.clear();
   for (const [id, route] of routes) if (route.client === target) routes.delete(id);
   for (let i = initializeWaiters.length - 1; i >= 0; i--) if (initializeWaiters[i].client === target) initializeWaiters.splice(i, 1);
-  startIdle();
+  if (!stopping) startIdle();
 }
 function fromClient(target, message) {
-  if (!target.accepted) {
-    if (message.method !== "orcaj/hello" || message.params?.token !== token) {
+  if (target.closed || stopping) return;
+  if (client !== target) {
+    if (message?.method !== "orcaj/hello" || message.params?.token !== token) {
       log("rejected a connection without a valid token");
       detach(target, "bad hello");
       return;
     }
+    clearHello(target);
     if (message.params?.fingerprint !== spec.fingerprint) {
       log("settings changed; stopping so a new broker starts with them");
-      send(target, { method: "orcaj/mismatch", params: {} });
+      void send(target, { method: "orcaj/mismatch", params: {} })?.then(() => {
+        target.socket.end();
+      });
       void terminate();
       return;
     }
-    target.accepted = true;
-    if (client && client !== target) detach(client, "replaced by a new worker");
+    if (client) detach(client, "replaced by a new worker");
     client = target;
     clearTimeout(idleTimer);
     log("worker connected");
@@ -3376,7 +3390,6 @@ function fromClient(target, message) {
     if (ready) send(target, { method: "language/status", params: { type: "ServiceReady", message: "ServiceReady" } });
     return;
   }
-  if (client !== target) return;
   if (isRequest(message)) {
     if (message.method === "initialize") {
       if (initializeResult) {
@@ -3446,7 +3459,7 @@ function fromServer(message) {
   }
   if (message.id === "orcaj-initialize") {
     initializeResult = message.error ? { error: message.error } : { result: message.result };
-    if (message.error) log(`initialize failed: ${JSON.stringify(message.error).slice(0, 500)}`);
+    if (message.error) log("initialize failed");
     for (const waiter of initializeWaiters.splice(0)) if (waiter.client === client) send(waiter.client, { id: waiter.id, ...initializeResult });
     return;
   }
@@ -3456,12 +3469,16 @@ function fromServer(message) {
   routes.delete(message.id);
   send(route.client, { ...message, id: route.id });
 }
+function closeConnections(reason) {
+  clearTimeout(idleTimer);
+  server.close();
+  for (const target of pendingHello.keys()) detach(target, reason);
+  if (client) detach(client, reason);
+}
 async function terminate() {
   if (stopping) return;
   stopping = true;
-  clearTimeout(idleTimer);
-  server.close();
-  if (client) detach(client, "broker stopping");
+  closeConnections("broker stopping");
   if (jdt && jdt.exitCode === null) {
     toServer({ id: "orcaj-shutdown", method: "shutdown" });
     await new Promise((resolve) => setTimeout(resolve, 2e3));
@@ -3473,9 +3490,19 @@ async function terminate() {
   process.exit(0);
 }
 var server = createServer((socket) => {
+  if (stopping) {
+    socket.destroy();
+    return;
+  }
+  if (pendingHello.size === MAX_PENDING_CONNECTIONS) {
+    const oldest = pendingHello.keys().next();
+    if (!oldest.done) detach(oldest.value, "hello limit");
+  }
   const writer = new import_node.StreamMessageWriter(socket);
   const reader = new import_node.StreamMessageReader(socket);
-  const connection = { socket, writer, open: /* @__PURE__ */ new Set(), accepted: false, closed: false };
+  reader.partialMessageTimeout = 0;
+  const connection = { socket, writer, open: /* @__PURE__ */ new Set(), closed: false };
+  pendingHello.set(connection, setTimeout(() => detach(connection, "hello timeout"), HELLO_TIMEOUT_MS));
   reader.listen((message) => fromClient(connection, message));
   reader.onError(() => detach(connection, "read error"));
   writer.onError(() => detach(connection, "write error"));
@@ -3483,34 +3510,32 @@ var server = createServer((socket) => {
   socket.on("error", () => detach(connection, "socket error"));
 });
 server.on("error", (error) => {
-  log(`pipe unavailable (${error.code ?? error.message}); exiting`);
+  log(error.code === "EADDRINUSE" ? "pipe already in use; exiting" : "could not listen on the pipe; exiting");
   process.exit(0);
 });
 server.listen(spec.pipe, () => {
-  log(`broker ${process.pid} listening on ${spec.pipe}`);
+  log(`broker ${process.pid} listening`);
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
-  const child = spawn(spec.java, spec.args, { cwd: spec.cwd, env, stdio: "pipe", windowsHide: true });
+  const child = spawn(spec.java, spec.args, { cwd: spec.cwd, env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
   jdt = child;
   toJdt = new import_node.StreamMessageWriter(child.stdin);
   new import_node.StreamMessageReader(child.stdout).listen((message) => fromServer(message));
-  let stderr = "";
-  child.stderr.on("data", (chunk) => {
-    stderr = (stderr + String(chunk)).slice(-4e3);
-  });
   child.on("error", (error) => {
-    log(`JDT LS failed to start: ${error.message}`);
+    log(error.code === "ENOENT" ? "JDT LS failed to start (Java or working directory not found)" : "JDT LS failed to start");
     void terminate();
   });
   child.on("exit", (code) => {
-    log(`JDT LS exited (${code ?? "signal"}) ${stderr.slice(-1500)}`);
-    if (client) detach(client, "JDT LS exited");
-    server.close();
+    log(`JDT LS exited (${code ?? "signal"})`);
+    if (!stopping) {
+      stopping = true;
+      closeConnections("JDT LS exited");
+    }
     process.exit(0);
   });
   startIdle();
 });
-process.on("uncaughtException", (error) => {
-  log(`uncaught: ${error.stack ?? error}`);
+process.on("uncaughtException", () => {
+  log("uncaught broker error");
   void terminate();
 });

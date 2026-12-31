@@ -28,12 +28,19 @@ export const SESSION_LOST = 'Lost the connection to the service (it restarted); 
 
 export function errorMessage(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
-  // Failed child processes (execFile) carry why they ended; "Command failed: …" alone hides a timeout or a crash.
-  const process = error as Error & { code?: unknown; signal?: unknown; killed?: boolean; stdout?: unknown };
-  // With --json the Orca CLI reports its failure on stdout, not stderr.
-  const output = typeof process.stdout === 'string' ? process.stdout.trim().slice(0, 400) : '';
-  const why = [process.killed ? 'killed by timeout' : '', process.signal ? `signal ${String(process.signal)}` : '', process.code !== undefined ? `code ${String(process.code)}` : '', output ? `output: ${output}` : ''].filter(Boolean);
-  return why.length ? `${error.message} (${why.join(', ')})` : error.message;
+  // execFile embeds the full command and stderr in message, even if stdout is omitted.
+  if ('cmd' in error || 'stdout' in error || 'stderr' in error) {
+    if ('killed' in error && error.killed) return 'The external command timed out';
+    const code = 'code' in error ? error.code : undefined;
+    return typeof code === 'number' || code === 'ENOENT' ? `External command failed (${code})` : 'External command failed';
+  }
+  return error.message;
+}
+
+// Volar encodes the drive colon and lowercases the letter. Use the host's document URI
+// for navigation, outlines and calls so preview can find the current unsaved buffer.
+export function documentUri(raw: string): string {
+  return raw.replace(/^file:\/\/\/([a-z])(?:%3a|:)\//i, (_, drive: string) => `file:///${drive.toUpperCase()}:/`);
 }
 
 export function normalizeLocations(value: unknown): Target[] {
@@ -41,9 +48,10 @@ export function normalizeLocations(value: unknown): Target[] {
   const items = Array.isArray(value) ? value : [value];
   const unique = new Map<string, Target>();
   for (const item of items) {
-    const uri = item.targetUri ?? item.uri;
+    const raw = item.targetUri ?? item.uri;
     const range = item.targetSelectionRange ?? item.range ?? item.targetRange;
-    if (typeof uri !== 'string' || !range?.start || !range?.end) continue;
+    if (typeof raw !== 'string' || !range?.start || !range?.end) continue;
+    const uri = documentUri(raw);
     const key = `${uri}:${range.start.line}:${range.start.character}:${range.end.line}:${range.end.character}`;
     unique.set(key, { uri, range, label: decodeURIComponent(uri.split('/').pop()?.split('?')[0] ?? uri) });
   }

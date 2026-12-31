@@ -29798,10 +29798,12 @@ function semanticHighlighting(load) {
 // src/types.ts
 function errorMessage(error) {
   if (!(error instanceof Error)) return String(error);
-  const process2 = error;
-  const output = typeof process2.stdout === "string" ? process2.stdout.trim().slice(0, 400) : "";
-  const why = [process2.killed ? "killed by timeout" : "", process2.signal ? `signal ${String(process2.signal)}` : "", process2.code !== void 0 ? `code ${String(process2.code)}` : "", output ? `output: ${output}` : ""].filter(Boolean);
-  return why.length ? `${error.message} (${why.join(", ")})` : error.message;
+  if ("cmd" in error || "stdout" in error || "stderr" in error) {
+    if ("killed" in error && error.killed) return "The external command timed out";
+    const code = "code" in error ? error.code : void 0;
+    return typeof code === "number" || code === "ENOENT" ? `External command failed (${code})` : "External command failed";
+  }
+  return error.message;
 }
 
 // editor/review.ts
@@ -29809,6 +29811,10 @@ var element = (id2) => document.getElementById(id2);
 var repository = element("repository");
 var revision = element("revision");
 var files = element("files");
+var trustBar = element("trust");
+var approve = element("approve");
+var semanticMode = new Compartment();
+var trusted = false;
 var status = (message) => {
   element("status").textContent = message;
 };
@@ -29826,7 +29832,7 @@ var documentSession = await orca.document.session();
 var preferences = {};
 try {
   const value = JSON.parse(documentSession.value || "{}");
-  for (const key of ["workspace", "repository", "revision", "file"]) if (typeof value?.[key] === "string") preferences[key] = value[key];
+  for (const key of ["repository", "revision", "file"]) if (typeof value?.[key] === "string") preferences[key] = value[key];
 } catch {
   status("Invalid review configuration; the current workspace will be used");
 }
@@ -29856,6 +29862,11 @@ function reveal(editor, range) {
   editor.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
 }
 async function definition(editor, side) {
+  if (!trusted) {
+    status("Trust this diff to preview definitions");
+    approve.focus();
+    return;
+  }
   loading?.abort();
   const current = generation;
   const selected = editor.state.selection.main.head;
@@ -29888,6 +29899,19 @@ async function definition(editor, side) {
     if (!controller.signal.aborted && current === generation) status(errorMessage(error));
   }
 }
+function semanticFor(side, version) {
+  if (!trusted || languageForPath(documents[side]?.path ?? "") !== "java") return [];
+  return semanticHighlighting(async (_text, signal) => {
+    try {
+      const tokens = await request("review-semantic", { side, generation: version }, signal);
+      if (version === generation) status(tokens.length ? "Java semantic coloring ready \xB7 Cmd/Ctrl+B to view the same-version definition" : "Java syntax highlighting \xB7 Cmd/Ctrl+B to view the same-version definition");
+      return tokens;
+    } catch (error) {
+      if (version === generation && !signal.aborted) status(`Showing syntax highlighting; symbol analysis is unavailable for now: ${errorMessage(error)}`);
+      throw error;
+    }
+  });
+}
 function extensions(document2, side, version) {
   const language2 = languageForPath(document2?.path ?? "unknown.txt");
   return [
@@ -29896,16 +29920,7 @@ function extensions(document2, side, version) {
     EditorState.readOnly.of(true),
     EditorView.editable.of(false),
     EditorView.contentAttributes.of({ "aria-label": side === "before" ? "Parent commit code, read-only" : "This commit code, read-only" }),
-    ...document2 && language2 === "java" ? semanticHighlighting(async (_text, signal) => {
-      try {
-        const tokens = await request("review-semantic", { side, generation: version }, signal);
-        if (version === generation) status(tokens.length ? "Java semantic coloring ready \xB7 Cmd/Ctrl+B to view the same-version definition" : "Java syntax highlighting \xB7 Cmd/Ctrl+B to view the same-version definition");
-        return tokens;
-      } catch (error) {
-        if (version === generation && !signal.aborted) status(`Showing syntax highlighting; symbol analysis is unavailable for now: ${errorMessage(error)}`);
-        throw error;
-      }
-    }) : [],
+    semanticMode.of(semanticFor(side, version)),
     Prec.highest(keymap.of([{ key: "Mod-b", run: (view) => {
       void definition(view, side);
       return true;
@@ -29932,6 +29947,24 @@ function extensions(document2, side, version) {
     })
   ];
 }
+approve.onclick = async () => {
+  if (!commit || !merge || trusted) return;
+  const id2 = loadId;
+  approve.disabled = true;
+  try {
+    await request("review-trust", { generation, repository: repository.value, revision: commit.revision, ...commit.parent ? { parent: commit.parent } : {} });
+    if (id2 !== loadId) return;
+    trusted = true;
+    trustBar.hidden = true;
+    merge.a.dispatch({ effects: semanticMode.reconfigure(semanticFor("before", generation)) });
+    merge.b.dispatch({ effects: semanticMode.reconfigure(semanticFor("after", generation)) });
+    status("Analysis enabled \xB7 Cmd/Ctrl+B to view the definition");
+  } catch (error) {
+    if (id2 === loadId) status(errorMessage(error));
+  } finally {
+    approve.disabled = false;
+  }
+};
 async function chooseFile(index) {
   const id2 = ++loadId;
   loading?.abort();
@@ -29939,6 +29972,7 @@ async function chooseFile(index) {
   merge?.destroy();
   merge = void 0;
   for (const child of Array.from(files.querySelectorAll("button"))) child.setAttribute("aria-pressed", String(Number(child.dataset.index) === index));
+  trustBar.hidden = true;
   status("Reading commit files\u2026");
   element("empty").hidden = false;
   try {
@@ -29957,7 +29991,8 @@ async function chooseFile(index) {
     element("previous").disabled = element("next").disabled = !merge.chunks.length;
     focused = documents.after ? merge.b : merge.a;
     lastSide = documents.after ? "after" : "before";
-    status("Commit diff, read-only \xB7 Java symbol analysis finishes in the background \xB7 Cmd/Ctrl+B to view the definition");
+    trustBar.hidden = trusted;
+    status(trusted ? "Commit diff, read-only \xB7 Cmd/Ctrl+B to view the definition" : "Commit diff, read-only \xB7 Language service off");
     goToNextChunk(focused);
   } catch (error) {
     if (id2 === loadId) {
@@ -29968,6 +30003,8 @@ async function chooseFile(index) {
 }
 async function loadCommit() {
   const id2 = ++loadId;
+  trusted = false;
+  trustBar.hidden = true;
   loading?.abort();
   closePreview();
   generation++;
@@ -29981,6 +30018,7 @@ async function loadCommit() {
     const selected = await request("review-load", { repository: repository.value, revision: revision.value.trim() || "HEAD" });
     if (id2 !== loadId) return;
     commit = selected;
+    element("trust-revisions").textContent = `${repository.value} \xB7 ${[selected.parent, selected.revision].filter(Boolean).map((ref) => ref.slice(0, 12)).join(" and ")}`;
     preferences.repository = repository.value;
     const previousFile = preferences.revision === selected.revision ? preferences.file : void 0;
     preferences.revision = selected.revision;
@@ -30071,8 +30109,7 @@ window.addEventListener("pagehide", () => {
   });
 });
 try {
-  const result = await request("review-initialize", preferences.workspace ? { workspace: preferences.workspace } : {});
-  preferences.workspace = result.selector;
+  const result = await request("review-initialize");
   repository.replaceChildren(...result.repositories.map((root) => new Option(root.split(/[\\/]/).pop() ?? root, root)));
   if (preferences.repository && result.repositories.includes(preferences.repository)) repository.value = preferences.repository;
   repository.title = result.workspace;

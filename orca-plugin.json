@@ -1,13 +1,13 @@
 {
   "manifestVersion": 2,
-  "id": "orcaj",
-  "name": "Orca IntelliSense",
+  "id": "jumpfin",
+  "name": "JumpFin",
   "version": "0.6.0",
   "description": "IntelliJ-style navigation for Java, TypeScript, JavaScript and Vue, plus type-aware autocomplete and hover documentation for web languages. Includes Spring navigation and a side-by-side Git commit reader.",
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Orca IntelliSense: code navigation with the implementations picker open next to the code"
+    "alt": "JumpFin for Orca: code navigation with the implementations picker open next to the code"
   },
   "screenshots": [
     {
@@ -22,7 +22,7 @@
     },
     {
       "path": "assets/screenshots/1-editor.png",
-      "alt": "A Spring service with Lombok open in the Orca IntelliSense editor, with navigation buttons and the connected status bar",
+      "alt": "A Spring service with Lombok open in the JumpFin editor, with navigation buttons and the connected status bar",
       "caption": "Spring and Lombok aware, through Eclipse JDT LS"
     },
     {
@@ -57,7 +57,7 @@
     "customEditors": [
       {
         "id": "code-navigation",
-        "title": "Orca IntelliSense",
+        "title": "JumpFin",
         "extensions": [
           ".java",
           ".vue",
@@ -76,7 +76,7 @@
       },
       {
         "id": "commit-review",
-        "title": "Orca IntelliSense Commit Review",
+        "title": "JumpFin Commit Review",
         "extensions": [
           ".jumplens-review"
         ],
@@ -117,7 +117,7 @@
       {
         "key": "syntaxPalette",
         "title": "Code color palette",
-        "description": "Symbol colors used in source code, candidate previews and commit review. For the native Git diff, pick the OrcaJ editor theme of the same name in Appearance.",
+        "description": "Symbol colors used in source code, candidate previews and commit review. For the native Git diff, pick the JumpFin editor theme of the same name in Appearance.",
         "type": "string",
         "default": "orca",
         "enum": [
@@ -135,7 +135,7 @@
     "newFiles": [
       {
         "id": "commit-review",
-        "title": "Orca IntelliSense Commit Review",
+        "title": "JumpFin Commit Review",
         "extension": ".jumplens-review",
         "template": "dist/review-template.json"
       }
@@ -143,7 +143,7 @@
     "syntaxes": [
       {
         "id": "java",
-        "title": "OrcaJ Java",
+        "title": "JumpFin Java",
         "scopeName": "source.java",
         "path": "syntaxes/java.tmLanguage.json",
         "configuration": "syntaxes/java-configuration.json",
@@ -155,12 +155,12 @@
     "themes": [
       {
         "id": "onedark",
-        "title": "OrcaJ One Dark",
+        "title": "JumpFin One Dark",
         "path": "themes/onedark.json"
       },
       {
         "id": "idea",
-        "title": "OrcaJ IDEA Dark",
+        "title": "JumpFin IDEA Dark",
         "path": "themes/idea.json"
       }
     ]
@@ -169,7 +169,7 @@
     "name": "juansarnaude",
     "url": "https://github.com/juansarnaude"
   },
-  "repository": "https://github.com/lcaloi2904/OrcaJ",
-  "homepage": "https://github.com/lcaloi2904/OrcaJ",
+  "repository": "https://github.com/lcaloi2904/JumpFin",
+  "homepage": "https://github.com/lcaloi2904/JumpFin",
   "license": "MIT"
 }

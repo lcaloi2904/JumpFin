@@ -89,7 +89,9 @@ The current Orca plugin document API provides content and version, and the file 
 
 ## Commit Versions and Read-only Navigation
 
-Commit reading binds the workspace, repository, full commit and file path through `.jumplens-review`. The left side reads the first parent commit and the right side reads this commit; for root commits, additions, deletions and renames, the commit side that actually exists is kept.
+Orca selects the local workspace. A `.jumplens-review` file can restore a repository within it, a full commit and a file path, but cannot change the workspace or grant trust. The left side reads the first parent commit and the right side reads this commit; for root commits, additions, deletions and renames, the commit side that actually exists is kept.
+
+**Trust workspace** enables language services for the current worker session. Commit Review starts with a read-only syntax diff; **Trust this diff** separately enables analysis for this commit and its first parent until another commit is loaded or the panel closes. Both actions can run project tooling.
 
 Semantic analysis on each side uses that commit's separate source cache and language-service project. Definitions are shown as same-version read-only source previews, and closing returns to the diff position. Source files do not go through the editor's save interface; the reading position is stored in the reading descriptor file. When switching commits or files, old analysis and preview results still in flight are invalidated.
 

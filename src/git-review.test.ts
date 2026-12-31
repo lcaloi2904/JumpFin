@@ -39,6 +39,9 @@ test('root commits, renames, deletion and historical analysis stay bound to Git 
     await assert.rejects(readFile(path.join(snapshot, 'Link.java')));
     assert.match(await readFile(path.join(repository, 'Renamed.java'), 'utf8'), /currentMethod/);
     assert.deepEqual(await gitRepositories(workspace), [await realpath(repository)]);
+    const subfolder = path.join(repository, 'subfolder');
+    await mkdir(subfolder);
+    assert.deepEqual(await gitRepositories(subfolder), [], 'opening a subfolder cannot expand review to the parent repository');
     await git('rm', '-f', 'Renamed.java'); await git('commit', '-qm', 'delete');
     const removed = await reviewCommit(repository, 'HEAD');
     assert.equal(removed.files[0].afterPath, undefined);

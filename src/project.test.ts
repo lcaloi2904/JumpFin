@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, realpath, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, realpath, symlink, truncate } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { matchDocument, projectRoot, sourceFiles } from './project';
+import { MAX_SOURCE_BYTES } from './source-access';
 
 test('separate front/back repositories and duplicate Java identities are resolved without guessing', async () => {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'java-project-test-')));
@@ -41,4 +42,30 @@ test('Vue and TypeScript use their own project root and preserve duplicate file 
     assert.equal(await projectRoot(admin, root), path.join(root, 'web'));
     assert.equal((await sourceFiles(root)).length, 3, 'dependency sources are excluded from file matching');
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('document matching skips oversized candidates even when their Java identity matches', async (t) => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'bounded-project-test-')));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const text = 'package demo;\npublic class Item {}';
+  const oversized = path.join(root, 'Item.java');
+  await writeFile(oversized, text);
+  await truncate(oversized, MAX_SOURCE_BYTES + 1);
+  assert.deepEqual(await matchDocument(root, text), []);
+
+  const folder = path.join(root, 'src');
+  const valid = path.join(folder, 'Item.java');
+  await mkdir(folder);
+  await writeFile(valid, text.replace(' {}', ' { int value; }'));
+  assert.deepEqual(await matchDocument(root, text), [valid]);
+});
+
+test('source enumeration keeps newlines in a filename rather than splitting it into paths', { skip: process.platform === 'win32' }, async (t) => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'source-path-test-')));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const file = path.join(root, 'first\nsecond.ts');
+  const text = 'export const multilineFilename = true;';
+  await writeFile(file, text);
+  assert.deepEqual(await sourceFiles(root), [file]);
+  assert.deepEqual(await matchDocument(root, text, true), [file]);
 });

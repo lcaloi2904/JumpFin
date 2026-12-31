@@ -40,6 +40,11 @@ try {
   assert.equal(definitions[0].uri, pathToFileURL(path.join(directory, 'Thing.java')).href);
   assert.equal(definitions[0].range.start.line, 2);
   console.log('PASS: cross-file definitions, overload resolution, Chinese and emoji columns');
+  const outline = await server.symbols(uri, files['Use.java'], signal);
+  assert(outline.some((target) => target.uri === uri && target.symbol?.startsWith('run') && target.range.start.line === 2));
+  const callers = await server.incomingCalls(definitions[0].uri, files['Thing.java'], position(files['Thing.java'], 'pick(int'), signal);
+  assert(callers.some((target) => target.uri === uri && target.range.start.line === 3), 'the caller of pick(int) is in Use.run');
+  console.log('PASS: Java outline and incoming call sites');
   const unsaved = files['Use.java'].replace('thing.pick(1)', 'thing.pick("unsaved").length()');
   const changed = await server.navigate(uri, unsaved, position(unsaved, 'pick("unsaved")'), 'definition', signal);
   assert.equal(changed[0].range.start.line, 3);
@@ -72,5 +77,6 @@ try {
   console.log('PASS: real JDT LS semantic tokens distinguish classes, methods, fields, parameters, locals and constants');
 } finally {
   server.dispose();
-  await rm(root, { recursive: true, force: true });
+  // Windows releases the working directory only after JDT LS finishes exiting.
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

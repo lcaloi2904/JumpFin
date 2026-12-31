@@ -1,15 +1,15 @@
 import type { OrcaWorkerApi, PanelRequestContext } from 'orca/worker';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { activeWorkspace, workspaceBySelector, documentContext, inside } from './project';
+import { documentContext } from './project';
+import { readSource } from './source-access';
 import { commitHistory, gitRepositories, reviewCommit, revisionDocument, revisionWorkspace, type ReviewCommit, type RevisionDocument } from './git-review';
 import type { DocumentContext, Position, Workspace } from './types';
 import type { NavigationServer } from './navigation-server';
 import { sourcePreview } from './candidates';
 
-type ReviewState = { workspace: Workspace; repositories: string[]; repository?: string; commit?: ReviewCommit; documents?: { before?: RevisionDocument; after?: RevisionDocument }; generation: number };
-export function registerReview(orca: OrcaWorkerApi, serverFor: (context: DocumentContext, text: string) => Promise<NavigationServer>): () => void {
+type ReviewState = { workspace: Workspace; repositories: string[]; repository?: string; commit?: ReviewCommit; documents?: { before?: RevisionDocument; after?: RevisionDocument }; generation: number; trusted: boolean };
+export function registerReview(orca: OrcaWorkerApi, currentWorkspace: () => Promise<Workspace>, serverFor: (context: DocumentContext, text: string) => Promise<NavigationServer>): () => void {
   const sessions = new Map<string, ReviewState>();
   const stateFor = (caller: PanelRequestContext) => {
     const state = sessions.get(caller.panel.id);
@@ -23,15 +23,15 @@ export function registerReview(orca: OrcaWorkerApi, serverFor: (context: Documen
     if (typeof input !== 'string' || !state.repositories.includes(input)) throw new Error('Choose a Git repository from the current workspace');
     return input;
   };
-  orca.panels.handle('review-initialize', async (input, caller) => {
+  orca.panels.handle('review-initialize', async (_input, caller) => {
     let state = sessions.get(caller.panel.id);
     if (!state) {
-      const selector = (input as { workspace?: unknown } | undefined)?.workspace;
-      const workspace = typeof selector === 'string' ? await workspaceBySelector(selector) : await activeWorkspace();
-      state = { workspace, repositories: await gitRepositories(workspace.root), generation: 0 };
+      // A review descriptor is project content, never an authority to select another workspace.
+      const workspace = await currentWorkspace();
+      state = { workspace, repositories: await gitRepositories(workspace.root), generation: 0, trusted: false };
       sessions.set(caller.panel.id, state);
     }
-    return { repositories: state.repositories, workspace: state.workspace.root, selector: state.workspace.selector };
+    return { repositories: state.repositories, workspace: state.workspace.root };
   });
   orca.panels.handle('review-history', async (input, caller) => {
     const state = stateFor(caller);
@@ -44,6 +44,7 @@ export function registerReview(orca: OrcaWorkerApi, serverFor: (context: Documen
     if (typeof data.revision !== 'string') throw new Error('Choose a commit');
     const generation = ++state.generation;
     state.commit = undefined;
+    state.trusted = false;
     state.documents = undefined;
     const commit = await reviewCommit(repository, data.revision);
     assertCurrent(state, generation, caller.signal);
@@ -64,12 +65,24 @@ export function registerReview(orca: OrcaWorkerApi, serverFor: (context: Documen
     state.documents = { before, after };
     return { before: before ?? null, after: after ?? null, generation };
   });
+  orca.panels.handle('review-trust', async (input, caller) => {
+    const state = stateFor(caller);
+    const data = input as { generation?: unknown; repository?: unknown; revision?: unknown; parent?: unknown };
+    const generation = state.generation;
+    if (!state.documents || !state.commit || data.generation !== generation || data.repository !== state.repository ||
+        data.revision !== state.commit.revision || data.parent !== state.commit.parent) throw new Error('The commit changed; choose again');
+    if ((await currentWorkspace()).root !== state.workspace.root) throw new Error('The active workspace changed; reopen Commit Review');
+    assertCurrent(state, generation, caller.signal);
+    state.trusted = true;
+    return { ok: true };
+  });
   async function analysis(input: unknown, caller: PanelRequestContext) {
     const data = input as { side?: unknown; generation?: unknown };
     const state = stateFor(caller);
     if (data.side !== 'before' && data.side !== 'after' || data.generation !== state.generation) throw new Error('The commit side changed; please try again');
     const document = state.documents?.[data.side];
     if (!document) throw new Error('This side of the commit has no source code');
+    if (!state.trusted) throw new Error('Trust this diff before running project tools');
     const generation = state.generation;
     orca.panels.post('review-progress', { generation, message: `Analyzing the source of ${document.revision.slice(0, 8)}…` }, { panel: caller.panel.id });
     const root = await revisionWorkspace(document.repository, document.revision);
@@ -94,7 +107,10 @@ export function registerReview(orca: OrcaWorkerApi, serverFor: (context: Documen
     for (const target of targets.slice(0, 5)) {
       let text: string;
       if (target.uri.startsWith('jdt:')) text = await current.server.virtualText(target.uri, caller.signal);
-      else if (target.uri.startsWith('file:') && inside(current.root, fileURLToPath(target.uri))) text = await readFile(fileURLToPath(target.uri), 'utf8');
+      else if (target.uri.startsWith('file:')) {
+        try { text = await readSource(fileURLToPath(target.uri), [current.root], 1_600_000); }
+        catch { continue; } // No external or oversized files in a historical preview.
+      }
       else continue;
       if (text.length > 400_000) continue;
       results.push({ ...sourcePreview(text, target.range, target.uri.startsWith('file:') ? path.relative(current.root, fileURLToPath(target.uri)) : target.label), revision: current.document.revision });

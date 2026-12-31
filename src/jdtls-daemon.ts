@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { StreamMessageWriter } from 'vscode-jsonrpc/node.js';
 import { CACHE } from './runtime';
 
-/** Bump when the broker's wire protocol changes, so an old broker is replaced instead of reused. */
-const PROTOCOL = 1;
+/** Bump when existing brokers must be replaced, even if the wire format is unchanged. */
+const PROTOCOL = 2;
 const IDLE_MS = 8 * 60 * 60_000;
 const MAX_BROKERS = 3;
 export const DAEMONS = path.join(CACHE, 'daemons');

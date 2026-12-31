@@ -15,18 +15,9 @@ import { TargetPicker, type PickerItem } from './picker';
 import { targetKey } from '../src/candidates';
 import { errorMessage, SESSION_LOST, type CompletionSuggestion, type HoverResult, type NavigationKind, type Position, type Range, type SourcePreview, type Target, type Viewport } from '../src/types';
 
-// Load timeline (ms since the frame started navigating), sent with the first attach to see where opening a file spends its time.
-const marks: Record<string, number> = { script: Math.round(performance.now()) };
-// Browser timings of this frame's own load: when the HTML arrived and how long fetching each of our files took.
-{
-  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  if (navigation) Object.assign(marks, { htmlStart: Math.round(navigation.requestStart), htmlEnd: Math.round(navigation.responseEnd), domInteractive: Math.round(navigation.domInteractive) });
-  for (const entry of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) {
-    const name = entry.name.split('/').pop()?.split('?')[0] ?? '';
-    if (/\.(js|css)$/.test(name)) marks[`${name}:${Math.round(entry.startTime)}-${Math.round(entry.responseEnd)}`] = Math.round(entry.transferSize || entry.encodedBodySize || 0);
-  }
-}
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const trustBar = element('trust');
+const approve = element<HTMLButtonElement>('approve');
 for (const target of Array.from(document.querySelectorAll<HTMLElement>('[data-icon]'))) target.prepend(icon(target.dataset.icon as IconName));
 const more = element<HTMLDetailsElement>('more-actions');
 document.addEventListener('pointerdown', (event) => { if (!more.contains(event.target as Node)) more.open = false; });
@@ -84,7 +75,7 @@ async function request<T>(name: string, input: unknown = {}, signal?: AbortSigna
 function enabled(): void {
   showLoading();
   for (const button of buttons) button.disabled = !connected || busy;
-  if (busy) { element<HTMLButtonElement>('back').disabled = true; element<HTMLButtonElement>('forward').disabled = true; }
+  if (busy || !connected) { element<HTMLButtonElement>('back').disabled = true; element<HTMLButtonElement>('forward').disabled = true; }
 }
 
 const theme = EditorView.theme({
@@ -129,9 +120,7 @@ function reveal(range: Range, editor = view, scroll?: Viewport, done?: () => voi
 }
 
 const doc = await start();
-marks.document = Math.round(performance.now());
 await setupPalette(element<HTMLSelectElement>('syntax-palette'));
-marks.palette = Math.round(performance.now());
 if (/^\s*<(?:template|script|style)\b/m.test(doc.value)) language = 'vue';
 else if (/^\s*(?:import\s+.+['"]|export\s|(?:const|let)\s)/m.test(doc.value)) language = 'typescript';
 element('language-name').textContent = languageName(language);
@@ -176,7 +165,7 @@ function createState(text: string): EditorState {
     doc: text,
     extensions: [languageMode.of(codeEditor(language)), semanticMode.of([]), completionMode.of([]), theme, editMode.of(EditorState.readOnly.of(doc.readOnly)),
       EditorView.contentAttributes.of({ 'aria-label': 'Code', spellcheck: 'false' }),
-      ctrlLink((from, signal) => request<{ ok: boolean }>('probe', { position: position(from) }, signal).then((result) => result.ok), linkableAt),
+      ctrlLink((from, signal) => connected ? request<{ ok: boolean }>('probe', { position: position(from) }, signal).then((result) => result.ok) : Promise.resolve(false), linkableAt),
       symbolHover(hoverAt),
       Prec.highest(keymap.of([
         { key: 'Mod-b', run: () => { void navigate('definition'); return true; } },
@@ -223,7 +212,6 @@ function createState(text: string): EditorState {
   });
 }
 const view = new EditorView({ parent: element('editor'), state: createState(doc.value) });
-marks.view = Math.round(performance.now());
 doc.onReplace((text) => {
   picker?.close();
   closeCompletion(view);
@@ -250,12 +238,14 @@ doc.onReplace((text) => {
   void connect();
 });
 
-async function connect(chosenPath?: string): Promise<void> {
+async function connect(chosenPath?: string, trustWorkspace?: string): Promise<void> {
   const version = ++bindingVersion;
+  trustBar.hidden = true;
+  approve.onclick = null;
   status('Identifying the current file…');
-  connecting = true; serverReady = false; showLoading();
+  connecting = true; connected = false; serverReady = false; enabled();
   try {
-    const result = await request<{ uri?: string; path?: string; root?: string; selection?: Range; viewport?: Viewport; navigationId?: number; candidates?: { path: string; label: string }[] }>('attach', { text: doc.value, readOnly: doc.readOnly, loadedMs: Math.round(performance.now()), marks, ...(chosenPath ? { path: chosenPath } : {}) });
+    const result = await request<{ uri?: string; path?: string; trustRequired?: string; selection?: Range; viewport?: Viewport; navigationId?: number; candidates?: { path: string; label: string }[] }>('attach', { text: doc.value, readOnly: doc.readOnly, ...(chosenPath ? { path: chosenPath } : {}), ...(trustWorkspace ? { trustWorkspace } : {}) });
     if (version !== bindingVersion) return;
     if (result.candidates) {
       picker?.close();
@@ -277,19 +267,27 @@ async function connect(chosenPath?: string): Promise<void> {
     } else if (displayedUri && displayedUri !== uri) view.setState(createState(doc.value));
     displayedUri = uri;
     view.dispatch({ effects: languageMode.reconfigure(codeEditor(language)) });
-    view.dispatch({ effects: semanticMode.reconfigure(language === 'java' ? semanticHighlighting((text, signal) => request<SemanticSpan[]>('semantic', { text }, signal)) : []) });
+    const restricted = result.trustRequired;
+    view.dispatch({ effects: semanticMode.reconfigure(!restricted && language === 'java' ? semanticHighlighting((text, signal) => request<SemanticSpan[]>('semantic', { text }, signal)) : []) });
     // Copies of JDK/library classes (written by the plugin under .orcaj/sources) are never editable.
     const librarySource = /[\\/]\.orcaj[\\/]sources[\\/]/.test(result.path);
     const readOnly = doc.readOnly || librarySource;
     view.dispatch({ effects: [
       editMode.reconfigure(EditorState.readOnly.of(readOnly)),
-      completionMode.reconfigure(!readOnly && ['typescript', 'tsx', 'javascript', 'jsx', 'vue'].includes(language) ? webCompletion : [])
+      completionMode.reconfigure(!restricted && !readOnly && ['typescript', 'tsx', 'javascript', 'jsx', 'vue'].includes(language) ? webCompletion : [])
     ] });
     element('language-name').textContent = librarySource ? `${languageName(language)} · read-only` : languageName(language);
-    connected = true;
-    enabled();
     element('path').textContent = `\u200e${result.path}`;
     element('path').title = result.path;
+    if (restricted) {
+      element('trust-root').textContent = restricted;
+      approve.onclick = () => { void connect(undefined, restricted); };
+      trustBar.hidden = false;
+      status('Language service off · Workspace not trusted');
+      return;
+    }
+    connected = true;
+    enabled();
     status(`${languageName(language)} · ${librarySource ? 'Library source, read-only' : 'Connected'}`);
     if (result.selection) reveal(result.selection, view, result.viewport, () => { void request('reveal-done', { uri: result.uri, navigationId: result.navigationId }).catch(() => {}); });
     await updateHistory();
@@ -457,7 +455,9 @@ element('reconnect').addEventListener('click', () => {
   void connect().then(async () => { if (connected) { await request('restart'); status(`${languageName(language)} · Reconnected`); } }).catch((error) => status(errorMessage(error), true));
 });
 orca.plugin.on('server-state', (data) => { const state = data as { ready?: boolean; failed?: boolean }; serverReady = !!state.ready || !!state.failed; showLoading(); });
-orca.plugin.on('progress', (data) => { const message = (data as { message?: string }).message; if (message && !busy) status(message); });
+orca.plugin.on('progress', (data) => {
+  if (trustBar.hidden && !busy && data && typeof data === 'object' && 'message' in data && typeof data.message === 'string' && data.message) status(data.message);
+});
 orca.plugin.on('reveal', (data) => { const value = data as { uri: string; range: Range; viewport?: Viewport; navigationId?: number }; if (value.uri === uri) { reveal(value.range, view, value.viewport, () => { void request('reveal-done', { uri: value.uri, navigationId: value.navigationId }).catch(() => {}); }); void updateHistory(); } });
 orca.plugin.on('history', () => { void updateHistory().catch(() => {}); });
 // Keeps the worker (and the Java server it owns) alive while this editor is open.

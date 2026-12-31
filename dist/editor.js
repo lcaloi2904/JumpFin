@@ -5829,10 +5829,10 @@ var TileBuilder = class {
     this.wrappers = [];
     this.wrapperPos = 0;
   }
-  addText(text, marks3, openStart, tile) {
+  addText(text, marks2, openStart, tile) {
     var _a2;
     this.flushBuffer();
-    let parent = this.ensureMarks(marks3, openStart);
+    let parent = this.ensureMarks(marks2, openStart);
     let prev = parent.lastChild;
     if (prev && prev.isText() && !(prev.flags & 8) && prev.length + text.length < 512) {
       this.cache.reused.set(
@@ -5895,20 +5895,20 @@ var TileBuilder = class {
     this.pos = composition.range.toB;
     head.append(text);
   }
-  addInlineWidget(widget, marks3, openStart) {
+  addInlineWidget(widget, marks2, openStart) {
     let noSpace = this.afterWidget && widget.flags & 48 && (this.afterWidget.flags & 48) == (widget.flags & 48);
     if (!noSpace)
       this.flushBuffer();
-    let parent = this.ensureMarks(marks3, openStart);
+    let parent = this.ensureMarks(marks2, openStart);
     if (!noSpace && !(widget.flags & 16))
       parent.append(this.getBuffer(1));
     parent.append(widget);
     this.pos += widget.length;
     this.afterWidget = widget;
   }
-  addMark(tile, marks3, openStart) {
+  addMark(tile, marks2, openStart) {
     this.flushBuffer();
-    let parent = this.ensureMarks(marks3, openStart);
+    let parent = this.ensureMarks(marks2, openStart);
     parent.append(tile);
     this.pos += tile.length;
     this.afterWidget = null;
@@ -5950,11 +5950,11 @@ var TileBuilder = class {
     if (!this.curLine)
       this.addLineStart(attrs);
   }
-  ensureMarks(marks3, openStart) {
+  ensureMarks(marks2, openStart) {
     var _a2;
     let parent = this.curLine;
-    for (let i = marks3.length - 1; i >= 0; i--) {
-      let mark = marks3[i], last2;
+    for (let i = marks2.length - 1; i >= 0; i--) {
+      let mark = marks2[i], last2;
       if (openStart > 0 && (last2 = parent.lastChild) && last2 instanceof MarkTile && last2.mark.eq(mark)) {
         parent = last2;
         openStart--;
@@ -6371,24 +6371,24 @@ var TileUpdate = class {
     }
   }
   getCompositionContext(text) {
-    let marks3 = [], line = null;
+    let marks2 = [], line = null;
     for (let parent = text.parentNode; ; parent = parent.parentNode) {
       let tile = Tile.get(parent);
       if (parent == this.view.contentDOM)
         break;
       if (tile instanceof MarkTile)
-        marks3.push(tile);
+        marks2.push(tile);
       else if (tile === null || tile === void 0 ? void 0 : tile.isLine())
         line = tile;
       else if (tile instanceof BlockWrapperTile) ;
       else if (parent.nodeName == "DIV" && !line)
         line = new LineTile(parent, lineBaseAttrs);
       else if (!line)
-        marks3.push(MarkTile.of(new MarkDecoration({ tagName: parent.nodeName.toLowerCase(), attributes: getAttrs(parent) }), parent));
+        marks2.push(MarkTile.of(new MarkDecoration({ tagName: parent.nodeName.toLowerCase(), attributes: getAttrs(parent) }), parent));
     }
     if (!line)
       return null;
-    return { line, marks: marks3 };
+    return { line, marks: marks2 };
   }
 };
 function hasContent(tile, requireText) {
@@ -14442,15 +14442,15 @@ var activeLineGutterMarker = /* @__PURE__ */ new class extends GutterMarker {
   }
 }();
 var activeLineGutterHighlighter = /* @__PURE__ */ gutterLineClass.compute(["selection"], (state) => {
-  let marks3 = [], last2 = -1;
+  let marks2 = [], last2 = -1;
   for (let range of state.selection.ranges) {
     let linePos = state.doc.lineAt(range.head).from;
     if (linePos > last2) {
       last2 = linePos;
-      marks3.push(activeLineGutterMarker.range(linePos));
+      marks2.push(activeLineGutterMarker.range(linePos));
     }
   }
-  return RangeSet.of(marks3);
+  return RangeSet.of(marks2);
 });
 function highlightActiveLineGutter() {
   return activeLineGutterHighlighter;
@@ -30889,7 +30889,7 @@ var TargetPicker = class {
     close.setAttribute("aria-label", "Close candidate picker");
     close.addEventListener("click", () => this.close());
     heading2.append(close);
-    this.input.placeholder = options.placeholder ?? options.load ? "Search by file name or path\u2026" : "Filter by name, package or path\u2026";
+    this.input.placeholder = options.placeholder ?? (options.load ? "Search by file name or path\u2026" : "Filter by name, package or path\u2026");
     this.input.spellcheck = false;
     this.input.autocomplete = "off";
     this.input.setAttribute("aria-label", "Filter navigation candidates");
@@ -31120,23 +31120,18 @@ var TargetPicker = class {
 var SESSION_LOST = "Lost the connection to the service (it restarted); reconnecting\u2026";
 function errorMessage(error) {
   if (!(error instanceof Error)) return String(error);
-  const process2 = error;
-  const output = typeof process2.stdout === "string" ? process2.stdout.trim().slice(0, 400) : "";
-  const why = [process2.killed ? "killed by timeout" : "", process2.signal ? `signal ${String(process2.signal)}` : "", process2.code !== void 0 ? `code ${String(process2.code)}` : "", output ? `output: ${output}` : ""].filter(Boolean);
-  return why.length ? `${error.message} (${why.join(", ")})` : error.message;
+  if ("cmd" in error || "stdout" in error || "stderr" in error) {
+    if ("killed" in error && error.killed) return "The external command timed out";
+    const code = "code" in error ? error.code : void 0;
+    return typeof code === "number" || code === "ENOENT" ? `External command failed (${code})` : "External command failed";
+  }
+  return error.message;
 }
 
 // editor/main.ts
-var marks2 = { script: Math.round(performance.now()) };
-{
-  const navigation = performance.getEntriesByType("navigation")[0];
-  if (navigation) Object.assign(marks2, { htmlStart: Math.round(navigation.requestStart), htmlEnd: Math.round(navigation.responseEnd), domInteractive: Math.round(navigation.domInteractive) });
-  for (const entry of performance.getEntriesByType("resource")) {
-    const name2 = entry.name.split("/").pop()?.split("?")[0] ?? "";
-    if (/\.(js|css)$/.test(name2)) marks2[`${name2}:${Math.round(entry.startTime)}-${Math.round(entry.responseEnd)}`] = Math.round(entry.transferSize || entry.encodedBodySize || 0);
-  }
-}
 var element = (id2) => document.getElementById(id2);
+var trustBar = element("trust");
+var approve = element("approve");
 for (const target of Array.from(document.querySelectorAll("[data-icon]"))) target.prepend(icon(target.dataset.icon));
 var more = element("more-actions");
 document.addEventListener("pointerdown", (event) => {
@@ -31204,7 +31199,7 @@ async function request(name2, input = {}, signal) {
 function enabled() {
   showLoading();
   for (const button of buttons) button.disabled = !connected || busy;
-  if (busy) {
+  if (busy || !connected) {
     element("back").disabled = true;
     element("forward").disabled = true;
   }
@@ -31250,9 +31245,7 @@ function reveal(range, editor = view, scroll, done) {
   editor.focus();
 }
 var doc2 = await start();
-marks2.document = Math.round(performance.now());
 await setupPalette(element("syntax-palette"));
-marks2.palette = Math.round(performance.now());
 if (/^\s*<(?:template|script|style)\b/m.test(doc2.value)) language2 = "vue";
 else if (/^\s*(?:import\s+.+['"]|export\s|(?:const|let)\s)/m.test(doc2.value)) language2 = "typescript";
 element("language-name").textContent = languageName(language2);
@@ -31299,7 +31292,7 @@ function createState(text) {
       theme2,
       editMode.of(EditorState.readOnly.of(doc2.readOnly)),
       EditorView.contentAttributes.of({ "aria-label": "Code", spellcheck: "false" }),
-      ctrlLink((from, signal) => request("probe", { position: position(from) }, signal).then((result) => result.ok), linkableAt),
+      ctrlLink((from, signal) => connected ? request("probe", { position: position(from) }, signal).then((result) => result.ok) : Promise.resolve(false), linkableAt),
       symbolHover(hoverAt),
       Prec.highest(keymap.of([
         { key: "Mod-b", run: () => {
@@ -31400,7 +31393,6 @@ function createState(text) {
   });
 }
 var view = new EditorView({ parent: element("editor"), state: createState(doc2.value) });
-marks2.view = Math.round(performance.now());
 doc2.onReplace((text) => {
   picker?.close();
   closeCompletion(view);
@@ -31425,14 +31417,17 @@ doc2.onReplace((text) => {
   }
   void connect();
 });
-async function connect(chosenPath) {
+async function connect(chosenPath, trustWorkspace) {
   const version = ++bindingVersion;
+  trustBar.hidden = true;
+  approve.onclick = null;
   status("Identifying the current file\u2026");
   connecting = true;
+  connected = false;
   serverReady = false;
-  showLoading();
+  enabled();
   try {
-    const result = await request("attach", { text: doc2.value, readOnly: doc2.readOnly, loadedMs: Math.round(performance.now()), marks: marks2, ...chosenPath ? { path: chosenPath } : {} });
+    const result = await request("attach", { text: doc2.value, readOnly: doc2.readOnly, ...chosenPath ? { path: chosenPath } : {}, ...trustWorkspace ? { trustWorkspace } : {} });
     if (version !== bindingVersion) return;
     if (result.candidates) {
       picker?.close();
@@ -31461,18 +31456,28 @@ async function connect(chosenPath) {
     } else if (displayedUri && displayedUri !== uri) view.setState(createState(doc2.value));
     displayedUri = uri;
     view.dispatch({ effects: languageMode.reconfigure(codeEditor(language2)) });
-    view.dispatch({ effects: semanticMode.reconfigure(language2 === "java" ? semanticHighlighting((text, signal) => request("semantic", { text }, signal)) : []) });
+    const restricted = result.trustRequired;
+    view.dispatch({ effects: semanticMode.reconfigure(!restricted && language2 === "java" ? semanticHighlighting((text, signal) => request("semantic", { text }, signal)) : []) });
     const librarySource = /[\\/]\.orcaj[\\/]sources[\\/]/.test(result.path);
     const readOnly2 = doc2.readOnly || librarySource;
     view.dispatch({ effects: [
       editMode.reconfigure(EditorState.readOnly.of(readOnly2)),
-      completionMode.reconfigure(!readOnly2 && ["typescript", "tsx", "javascript", "jsx", "vue"].includes(language2) ? webCompletion : [])
+      completionMode.reconfigure(!restricted && !readOnly2 && ["typescript", "tsx", "javascript", "jsx", "vue"].includes(language2) ? webCompletion : [])
     ] });
     element("language-name").textContent = librarySource ? `${languageName(language2)} \xB7 read-only` : languageName(language2);
-    connected = true;
-    enabled();
     element("path").textContent = `\u200E${result.path}`;
     element("path").title = result.path;
+    if (restricted) {
+      element("trust-root").textContent = restricted;
+      approve.onclick = () => {
+        void connect(void 0, restricted);
+      };
+      trustBar.hidden = false;
+      status("Language service off \xB7 Workspace not trusted");
+      return;
+    }
+    connected = true;
+    enabled();
     status(`${languageName(language2)} \xB7 ${librarySource ? "Library source, read-only" : "Connected"}`);
     if (result.selection) reveal(result.selection, view, result.viewport, () => {
       void request("reveal-done", { uri: result.uri, navigationId: result.navigationId }).catch(() => {
@@ -31698,8 +31703,7 @@ orca.plugin.on("server-state", (data) => {
   showLoading();
 });
 orca.plugin.on("progress", (data) => {
-  const message = data.message;
-  if (message && !busy) status(message);
+  if (trustBar.hidden && !busy && data && typeof data === "object" && "message" in data && typeof data.message === "string" && data.message) status(data.message);
 });
 orca.plugin.on("reveal", (data) => {
   const value = data;

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" role="img" aria-labelledby="title">
+  <title id="title">JumpFin</title>
+  <defs>
+    <linearGradient id="deep" x2="100%" y2="100%">
+      <stop stop-color="#1b3152"/>
+      <stop offset="1" stop-color="#080e20"/>
+    </linearGradient>
+    <linearGradient id="lagoon" x2="35%" y2="100%">
+      <stop stop-color="#37f4df"/>
+      <stop offset="1" stop-color="#0496fe"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="28" fill="url(#deep)"/>
+  <path fill="url(#lagoon)" d="M12 27C30 24 48 30 60 46C72 30 90 24 108 27C104 43 96 51 79 57C70 60 64 67 60 83C56 67 50 60 41 57C24 51 16 43 12 27Z"/>
+  <path fill="#fff" d="M12 27C30 24 48 30 60 46V65C48 42 24 44 12 27Z"/>
+  <path fill="#fff" d="M20 89Q39 72 60 86Q80 98 102 77Q87 103 60 96Q37 84 20 89Z"/>
+</svg>

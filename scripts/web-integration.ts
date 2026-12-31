@@ -30,6 +30,11 @@ try {
   await writeFile(path.join(root, 'src/Parent.vue'), parent);
   const target = await server.navigate(uri('src/app.ts'), app, position(app, 'load(1)'), 'definition', AbortSignal.timeout(30_000));
   assert.equal(target[0]?.uri, uri('src/service.ts'), 'TypeScript alias import resolves the actual source');
+  const outline = await server.symbols(uri('src/service.ts'), service, AbortSignal.timeout(30_000));
+  assert(outline.some((item) => item.symbol === 'load' && item.range.start.line === 1), 'outline includes the exported function');
+  const callers = await server.incomingCalls(uri('src/service.ts'), service, position(service, 'load('), AbortSignal.timeout(30_000));
+  assert(callers.some((item) => item.uri === uri('src/app.ts') && item.range.start.line === 1), 'incoming calls include the aliased import user');
+  console.log('PASS: TypeScript outline and incoming call sites');
   const fromVue = await server.navigate(uri('src/App.vue'), vue, position(vue, 'load(1)'), 'definition', AbortSignal.timeout(30_000));
   assert.equal(fromVue[0]?.uri, uri('src/service.ts'), 'Vue script setup resolves imported TypeScript functions');
   const template = await server.navigate(uri('src/App.vue'), vue, position(vue, 'user.name'), 'definition', AbortSignal.timeout(30_000));
@@ -54,4 +59,8 @@ try {
   const jsTarget = await server.navigate(uri('src/example.js'), javascript, position(javascript, 'load(3)'), 'definition', AbortSignal.timeout(30_000));
   assert.equal(jsTarget[0]?.uri, uri('src/service.ts'), 'JavaScript resolves TypeScript exports');
   console.log('PASS: JS/TS imports, aliases, inferred types, Vue script/template/components, cross-language references and unsaved buffers');
-} finally { server.dispose(); await rm(root, { recursive: true, force: true }); }
+} finally {
+  server.dispose();
+  // The Windows language-server process may still hold its working directory after kill().
+  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+}

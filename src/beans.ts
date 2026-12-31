@@ -26,8 +26,9 @@ function decoratorsAbove(lines: string[], line: number): string {
   return collected.join('\n');
 }
 
-export function rankBean(text: string, range: Range, className: string | undefined, file: string, wanted?: string): BeanRank {
-  const lines = text.split(/\r?\n/);
+export function rankBean(text: string | string[], range: Range, className: string | undefined, file: string, wanted?: string): BeanRank {
+  const lines = typeof text === 'string' ? text.split(/\r?\n/) : text;
+  if (!lines[range.start.line]) return { rank: 20, badges: [] };
   const header = decoratorsAbove(lines, range.start.line);
   const badges: string[] = [];
   let rank = 10;

@@ -1,6 +1,6 @@
-# Orca IntelliSense
+# JumpFin for Orca
 
-![Orca IntelliSense](assets/cover.png)
+![JumpFin for Orca](assets/cover.png)
 
 IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementations, references, file search and back/forward, for Java (Spring, Maven/Gradle, Lombok), TypeScript/JavaScript and Vue. The web editor also offers semantic hover and autocomplete.
 
@@ -18,12 +18,16 @@ IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementatio
 
 ## Install
 
-Run `orca plugin install lcaloi2904/OrcaJ@main` to install **Orca IntelliSense** from this fork.
+Run `orca plugin install lcaloi2904/JumpFin@main` to install **JumpFin** from this fork. Review the permissions and fingerprint before approving the installation.
+
+**Upgrading from `orcaj`:** Orca treats `jumpfin` as a separate plugin. Disable the old plugin to avoid duplicate editors, then reapply your settings in JumpFin. Existing `.jumplens-review` files and `.orcaj/sources` paths still work.
 
 ## Good to know before installing
 
 - **It runs with your user account** (`trusted-worker`), like any Orca plugin with its own process.
-- **Opening a project runs its build tooling.** The Java server imports Maven/Gradle projects (which can execute their build scripts) and the Vue/TypeScript server loads `tsconfig` plugins. Only open projects you trust.
+- **Trust workspace** enables navigation, hover and completion for the displayed local folder until the plugin worker stops. Without approval you can still edit, save and use syntax highlighting. Analysis can execute Maven/Gradle build scripts and Vue compiler plugins under your account. Only approve code you trust.
+- **Trust this diff** enables historical analysis separately for the displayed commit and its first parent. Without approval you can read the diff and move between changes. Loading a commit resets approval. Saved review files cannot select a different workspace.
+- External source previews and library tabs are limited to installed dependencies and Java/TypeScript runtimes. Source reads are capped at 8 MiB per file. In large reference lists, select a result to load its preview if it has no inline signature.
 - **Vue, TypeScript and JavaScript analysis on Orca's Bun worker** requires Node.js on the Orca application's `PATH`. If you install Node.js while Orca is open, restart Orca so it picks up the updated `PATH`. Java analysis does not use Node.js.
 - **Downloads on first use**, each checked against a hash pinned in the plugin: Eclipse JDT LS 1.63.0 (download.eclipse.org), Eclipse Temurin JDK 25 when no Java 25+ is installed (github.com/adoptium), Lombok 1.18.42 (repo.maven.apache.org), and the Vue/TypeScript server packages (registry.npmjs.org, SHA-512 from `package-lock.json`). Everything goes to `~/.cache/orca-java-navigation`.
 - **A Java process stays running in the background** (about 1 GB of memory) so reopening files is instant. It stops by itself after 8 hours without use, at most 3 projects keep one, and *Reconnect language service* in the editor's `···` menu restarts it.
@@ -31,15 +35,15 @@ Run `orca plugin install lcaloi2904/OrcaJ@main` to install **Orca IntelliSense**
 
 ## Build from source
 
-Node 22+: `npm ci --ignore-scripts && npm run build && npm test`, then `npm run package` and `orca plugin install ./releases/orcaj-<version>`.
+Node 22+: `npm ci --ignore-scripts && npm run build && npm test`, then `npm run package` and `orca plugin install ./releases/jumpfin-0.6.0`.
 
 ---
 
-The rest of this README is the original project's, translated to English. Its installation instructions point to the original upstream repository (`2589195970/JumpLens`), not to OrcaJ.
+The following guide is adapted from the English translation of the original JumpLens README.
 
 ---
 
-# JumpLens · Code Navigation (original README)
+# JumpFin · Code Navigation
 
 **From call to definition, making code relationships one jump away.**
 
@@ -49,23 +53,23 @@ Edit code and use semantic navigation in Java, Vue, JavaScript and TypeScript fi
 
 ## Git Commit Reading
 
-In the tab bar's "+" menu, choose "Orca IntelliSense Commit Review". Select a Git repository in the current workspace, enter a commit hash or reference, and click "View commit". The file list contains only the changes of this commit relative to its first parent; the left side is the parent commit and the right side is this commit. For a root commit the left side is empty; additions, deletions and renames keep their respective left and right paths.
+In the tab bar's "+" menu, choose "JumpFin Commit Review". Select a Git repository in the current workspace, enter a commit hash or reference, and click "View commit". The file list contains only the changes of this commit relative to its first parent; the left side is the parent commit and the right side is this commit. For a root commit the left side is empty; additions, deletions and renames keep their respective left and right paths.
 
 Both sides of the reader are read-only and support previous/next change and collapsing unchanged regions. Java classes, methods, fields, parameters, local variables, constants and annotations get distinct colors; semantic coloring is layered on once the language service is ready. Cmd/Ctrl+B, F12 or Cmd/Ctrl+click previews the definition from the same version, and Esc closes it. When there are several definitions, switch between them with the candidate selector at the top of the preview.
 
 Historical versions get a separate source cache per repository and full commit, located at `~/.cache/orca-java-navigation/revisions`. The cache contains Java/frontend sources and project configuration, ignores symlinks and build artifacts, and holds at most 20,000 files and 64 MiB per version. Historical analysis and previews read the corresponding commit, while the workspace sources remain independent. JDK and language-service dependency sources are provided through read-only previews.
 
-A `.jumplens-review` file stores the workspace address, repository, full commit and current file, so reopening it restores the same version. It stores the reading position; the source content is provided by Git objects. Binary files and files exceeding the reading size limit show a notice.
+A `.jumplens-review` file stores the repository, full commit and current file. Reopening it restores the same version only if the repository is in the active local workspace. It stores the reading position, not approval or source content. Binary files and files exceeding the reading size limit show a notice.
 
 ## Code Colors
 
 At the top right of the source page and the commit reader you can choose **One Dark** or **IDEA Dark**; the main editor, candidate previews and dependency previews share the same palette. Static members are italic and deprecated symbols are struck through. Semantic analysis runs in the background and stale results are discarded after edits, so syntax colors remain available at all times.
 
-For native Git diffs, choose **JumpLens One Dark** or **JumpLens IDEA Dark** under "Settings → Appearance → Dark editor theme". The plugin's Java TextMate grammar distinguishes classes, methods, annotations and other categories in native source and diff views; full JDT semantic coloring and same-version definition previews are provided by the JumpLens editor and the commit reader.
+For native Git diffs, choose **JumpFin One Dark** or **JumpFin IDEA Dark** under "Settings → Appearance → Dark editor theme". The plugin's Java TextMate grammar distinguishes classes, methods, annotations and other categories in native source and diff views; full JDT semantic coloring and same-version definition previews are provided by the JumpFin editor and the commit reader.
 
 ## Usage
 
-Open a `.java`, `.vue`, `.ts`, `.tsx`, `.js` or `.jsx` file in the workspace and choose the "Orca IntelliSense" view on the file tab. The module extensions `.mjs`, `.cjs`, `.mts` and `.cts` are supported as well.
+Open a `.java`, `.vue`, `.ts`, `.tsx`, `.js` or `.jsx` file in the workspace and choose the "JumpFin" view on the file tab. The module extensions `.mjs`, `.cjs`, `.mts` and `.cts` are supported as well.
 
 The toolbar provides back, forward, definition, implementation, references and file search. "More actions" contains go to type, definition preview and reconnect language service. The candidate window uses ShiftLens's compact search bar, full-width selection state and left/right split layout.
 
@@ -85,9 +89,9 @@ The toolbar provides back, forward, definition, implementation, references and f
 
 **Spring endpoints.** `Ctrl+Alt+E` searches `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@PatchMapping` and `@RequestMapping` by URL (`/orders/{id}`), HTTP method or controller, joining the class-level prefix. It reads the annotations directly, so it works while Java is still importing. Constants in a mapping (`@GetMapping(Paths.ITEM)`) are shown as `{Paths.ITEM}`, not resolved.
 
-**Several implementations of one interface.** When an injection point has more than one candidate (`Ctrl+Alt+B` on the type), OrcaJ lists first the one Spring would most likely pick, with the reason: `@Primary`, a name that matches the field (`cardGateway` → `CardGateway`), or a matching `@Qualifier`. `@Profile`, `@Conditional`, `@Deprecated`, abstract and test classes go last. This is a reading aid, not Spring's resolution: it does not evaluate profiles or conditions.
+**Several implementations of one interface.** When an injection point has more than one candidate (`Ctrl+Alt+B` on the type), JumpFin lists first the one Spring would most likely pick, with the reason: `@Primary`, a name that matches the field (`cardGateway` → `CardGateway`), or a matching `@Qualifier`. `@Profile`, `@Conditional`, `@Deprecated`, abstract and test classes go last. This is a reading aid, not Spring's resolution: it does not evaluate profiles or conditions.
 
-**Project JDK.** If you did not set "Project JDK" in the settings, OrcaJ reads the Java version from `pom.xml` (`maven.compiler.release/source`, `java.version`) or `build.gradle`, and uses the matching JDK it finds in the usual folders (`~/.jdks`, `Program Files\Java`, Adoptium, Microsoft, Zulu, Corretto, `/usr/lib/jvm`, SDKMAN, `JAVA_HOME`). If none matches, the language server keeps its own default.
+**Project JDK.** If you did not set "Project JDK" in the settings, JumpFin reads the Java version from `pom.xml` (`maven.compiler.release/source`, `java.version`) or `build.gradle`, and uses the matching JDK it finds in the usual folders (`~/.jdks`, `Program Files\Java`, Adoptium, Microsoft, Zulu, Corretto, `/usr/lib/jvm`, SDKMAN, `JAVA_HOME`). If none matches, the language server keeps its own default.
 
 Multiple implementations or references are shown in the candidate selection window. Candidates show the symbol, package name, project path, signature and line number; type a name or path to filter, use the up/down keys to select, Enter to open, and Esc to return to the code. On the right is a read-only source preview with syntax highlighting. The preview selects Java, Vue, JS/TS, JSON, HTML, CSS, SCSS or Sass highlighting by the target's extension. JDK and dependency library sources are shown in a read-only overlay that Esc closes. Edits are synchronized through Orca's document session and use Orca's existing save flow; when an external file modification causes a conflict, the host's conflict handling is used.
 
@@ -122,18 +126,18 @@ The current version supports local workspaces. Java compile-time definitions, im
 
 Requires Orca 1.4.248 or later with the plugin system enabled.
 
-(These instructions install the original upstream plugin, not this fork.) From Orca's plugin settings, add the repository `2589195970/JumpLens`, or run:
+From Orca's plugin settings, add the repository `lcaloi2904/JumpFin`, or run:
 
 ```sh
-orca plugin install 2589195970/JumpLens --json
+orca plugin install lcaloi2904/JumpFin@main --json
 ```
 
-The plugin identifier is `2589195970.jumplens`. The repository contains the runtime files and can be installed directly.
+The manifest ID is `jumpfin`. The repository includes the built plugin and can be installed directly.
 
 The install command returns the authorization information and fingerprint for that version. After checking them, install with the returned `--approve` command:
 
 ```sh
-orca plugin install 2589195970/JumpLens --json --approve <fingerprint>
+orca plugin install lcaloi2904/JumpFin@main --json --approve <fingerprint>
 ```
 
 The plugin runs as a standalone Node worker; with the current user's permissions it reads project files, starts Java child processes, downloads official runtime components, and calls the Orca CLI to open files. The declared host permissions are reading the workspace, opening workspace files, and reading/writing the plugin's own settings.
@@ -143,8 +147,8 @@ The plugin runs as a standalone Node worker; with the current user's permissions
 Requires Node.js 22 or later and a working Orca CLI.
 
 ```sh
-git clone https://github.com/2589195970/JumpLens.git
-cd JumpLens
+git clone https://github.com/lcaloi2904/JumpFin.git
+cd JumpFin
 npm ci --ignore-scripts
 orca plugin types . --json
 npm run build
@@ -164,12 +168,12 @@ The real JDT LS integration tests cover cross-file definitions, overloaded metho
 
 ```sh
 npm run package
-orca plugin inspect ./releases/jumplens-0.4.0 --json
-orca plugin install ./releases/jumplens-0.4.0 --json
+orca plugin inspect ./releases/jumpfin-0.6.0 --json
+orca plugin install ./releases/jumpfin-0.6.0 --json
 ```
 
 ## License
 
-The project uses the [MIT License](LICENSE). Third-party components in the runtime files keep their own licenses; for the source of the Vue grammar, see [VUE-SYNTAX-LICENSE.txt](editor/VUE-SYNTAX-LICENSE.txt).
+The project uses the [MIT License](LICENSE). Bundled JavaScript dependencies retain their [copyright and license notices](dist/THIRD-PARTY-NOTICES.txt). See [VUE-SYNTAX-LICENSE.txt](dist/VUE-SYNTAX-LICENSE.txt) for the Vue grammar.
 
 The Java TextMate grammar comes from `language-support/java/java.tmLanguage.json` at Red Hat `vscode-java` commit `28e59628a8ea73b35cf96ad018d929f8a10eabe4`; that file states it derives from the VS Code / Atom Java grammar, is licensed under MIT, and its original notice and license are kept in `syntaxes/`.

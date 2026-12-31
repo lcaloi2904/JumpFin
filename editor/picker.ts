@@ -63,7 +63,7 @@ export class TargetPicker {
     close.setAttribute('aria-label', 'Close candidate picker');
     close.addEventListener('click', () => this.close());
     heading.append(close);
-    this.input.placeholder = options.placeholder ?? options.load ? 'Search by file name or path…' : 'Filter by name, package or path…';
+    this.input.placeholder = options.placeholder ?? (options.load ? 'Search by file name or path…' : 'Filter by name, package or path…');
     this.input.spellcheck = false;
     this.input.autocomplete = 'off';
     this.input.setAttribute('aria-label', 'Filter navigation candidates');

@@ -23,7 +23,10 @@ async function git(repository: string, args: string[], maxBuffer = 4 * 1024 * 10
 
 export async function gitRepositories(workspaceRoot: string): Promise<string[]> {
   workspaceRoot = await realpath(workspaceRoot);
-  try { return [await realpath((await git(workspaceRoot, ['rev-parse', '--show-toplevel'])).trim())]; }
+  try {
+    const root = await realpath((await git(workspaceRoot, ['rev-parse', '--show-toplevel'])).trim());
+    if (root === workspaceRoot) return [root];
+  }
   catch { /* A folder workspace can contain independent repositories. */ }
   const repositories: string[] = [];
   for (const entry of (await readdir(workspaceRoot, { withFileTypes: true })).slice(0, 300)) {
@@ -67,7 +70,7 @@ export async function reviewCommit(repository: string, ref: string): Promise<Rev
   const output = parent
     ? await git(repository, ['diff', '--no-ext-diff', '--no-textconv', '--name-status', '-z', '--find-renames', parent, revision, '--'])
     : await git(repository, ['diff-tree', '--no-ext-diff', '--no-textconv', '--root', '--no-commit-id', '-r', '--name-status', '-z', revision, '--']);
-  return { revision, parent, subject: metadata[1], date: metadata[2], files: changedPaths(output) };
+  return { revision, ...(parent ? { parent } : {}), subject: metadata[1], date: metadata[2], files: changedPaths(output) };
 }
 
 export async function revisionDocument(repository: string, commit: ReviewCommit, file: ChangedFile, side: 'before' | 'after'): Promise<RevisionDocument | undefined> {

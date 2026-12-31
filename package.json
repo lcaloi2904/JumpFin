@@ -1,5 +1,5 @@
 {
-  "name": "orcaj",
+  "name": "jumpfin",
   "version": "0.6.0",
   "private": true,
   "type": "module",
@@ -46,12 +46,20 @@
     "tsx": "^4.20.0",
     "vue": "3.5.45"
   },
+  "overrides": {
+    "@vue/language-core@2.2.12": {
+      "minimatch": "11.0.31"
+    },
+    "volar-service-emmet@0.0.64": {
+      "@emmetio/css-parser": "https://codeload.github.com/ramya-rao-a/css-parser/tar.gz/370c480ac103bd17c7bcfb34bf5d577dc40d3660"
+    }
+  },
   "description": "Code navigation for Java, Vue and JavaScript/TypeScript, with semantic hover and web-language autocomplete in Orca.",
   "license": "MIT",
   "author": "juansarnaude",
   "repository": {
     "type": "git",
-    "url": "https://github.com/lcaloi2904/OrcaJ.git"
+    "url": "https://github.com/lcaloi2904/JumpFin.git"
   },
-  "homepage": "https://github.com/lcaloi2904/OrcaJ"
+  "homepage": "https://github.com/lcaloi2904/JumpFin"
 }

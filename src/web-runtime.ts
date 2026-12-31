@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CACHE, run, systemTar } from './runtime';
@@ -19,19 +19,35 @@ export type WebRuntimeManifest = { packages: WebRuntimePackage[]; bundled: strin
 const MAX_TARBALL = 100 * 1024 * 1024;
 const PARALLEL = 6;
 
-/** `sha512-<base64>` as written by npm in package-lock.json. */
-export function integrityMatches(data: Uint8Array, integrity: string): boolean {
-  const match = /^sha512-([A-Za-z0-9+/=]+)$/.exec(integrity);
-  return !!match && createHash('sha512').update(data).digest('base64') === match[1];
+function isPortablePath(relative: unknown): relative is string {
+  // The build uses "/" on every OS. Reject Win32 aliases and special names even on POSIX.
+  return typeof relative === 'string' && !/[\\:\x00-\x1f<>"|?*]/.test(relative) && relative.split('/').every((part) =>
+    part.length > 0 && !/[. ]$/.test(part) && !/^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$)/i.test(part));
 }
 
 /** Every path stays below node_modules and every URL is an npm registry tarball; anything else means a corrupted manifest. */
-export function validateManifest(manifest: WebRuntimeManifest): void {
-  const safe = (relative: string) => relative.length > 0 && !relative.startsWith('/') && !/^[A-Za-z]:/.test(relative) && relative.split('/').every((part) => part && part !== '.' && part !== '..');
-  for (const entry of manifest.packages) {
-    if (!safe(entry.path) || !entry.url.startsWith('https://registry.npmjs.org/') || !/^sha512-[A-Za-z0-9+/=]+$/.test(entry.integrity)) throw new Error(`Invalid web runtime entry: ${entry.path}`);
+export function validateManifest(manifest: unknown): asserts manifest is WebRuntimeManifest {
+  if (typeof manifest !== 'object' || manifest === null ||
+      !('packages' in manifest) || !Array.isArray(manifest.packages) ||
+      !('bundled' in manifest) || !Array.isArray(manifest.bundled)) {
+    throw new Error('Invalid web runtime manifest');
   }
-  for (const relative of manifest.bundled) if (!safe(relative)) throw new Error(`Invalid web runtime entry: ${relative}`);
+  const packages: readonly unknown[] = manifest.packages;
+  for (const entry of packages) {
+    if (typeof entry !== 'object' || entry === null || !('path' in entry)) throw new Error('Invalid web runtime entry');
+    const relative = entry.path;
+    if (!isPortablePath(relative) ||
+        !('name' in entry) || typeof entry.name !== 'string' ||
+        !('version' in entry) || typeof entry.version !== 'string' ||
+        !('url' in entry) || typeof entry.url !== 'string' || !entry.url.startsWith('https://registry.npmjs.org/') ||
+        !('integrity' in entry) || typeof entry.integrity !== 'string' || !/^sha512-[A-Za-z0-9+/=]+$/.test(entry.integrity)) {
+      throw new Error(`Invalid web runtime entry: ${typeof relative === 'string' ? JSON.stringify(relative) : '(invalid path)'}`);
+    }
+  }
+  const bundled: readonly unknown[] = manifest.bundled;
+  for (const relative of bundled) {
+    if (!isPortablePath(relative)) throw new Error('Invalid bundled web runtime path');
+  }
 }
 
 let preparing: Promise<string> | undefined;
@@ -41,22 +57,57 @@ export function webRuntimeModules(progress: Progress = () => {}): Promise<string
   return preparing ??= locate(progress).catch((error) => { preparing = undefined; throw error; });
 }
 
-async function download(entry: WebRuntimePackage): Promise<Uint8Array> {
-  const response = await fetch(entry.url, { signal: AbortSignal.timeout(180_000) });
-  if (!response.ok) throw new Error(`Download failed (HTTP ${response.status}): ${entry.url}`);
-  const data = new Uint8Array(await response.arrayBuffer());
-  if (data.byteLength > MAX_TARBALL) throw new Error(`Package too large: ${entry.name}`);
-  if (!integrityMatches(data, entry.integrity)) throw new Error(`Checksum mismatch for ${entry.name}@${entry.version}; download refused`);
-  return data;
+/** Streams a package into a new scratch archive and leaves it on disk only after its lockfile SHA-512 matches. */
+export async function writeVerifiedTarball(
+  entry: WebRuntimePackage,
+  response: Response,
+  archive: string,
+  { signal, maxBytes = MAX_TARBALL }: { signal?: AbortSignal; maxBytes?: number } = {},
+): Promise<void> {
+  const { body } = response;
+  if (!response.ok || !body) {
+    await body?.cancel().catch(() => {});
+    throw new Error(`Download failed (HTTP ${response.status}): ${entry.url}`);
+  }
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    await body.cancel().catch(() => {});
+    throw new Error(`Package too large: ${entry.name}`);
+  }
+
+  const hash = createHash('sha512');
+  let received = 0;
+  const output = await open(archive, 'wx').catch(async (error: unknown) => {
+    await body.cancel().catch(() => {});
+    throw error;
+  });
+  try {
+    await body.pipeTo(new WritableStream<Uint8Array>({
+      async write(chunk) {
+        received += chunk.byteLength;
+        if (received > maxBytes) throw new Error(`Package too large: ${entry.name}`);
+        hash.update(chunk);
+        await output.writeFile(chunk);
+      },
+    }), { signal }).finally(() => output.close());
+
+    if (`sha512-${hash.digest('base64')}` !== entry.integrity) {
+      throw new Error(`Checksum mismatch for ${entry.name}@${entry.version}; download refused`);
+    }
+  } catch (error) {
+    await rm(archive, { force: true });
+    throw error;
+  }
 }
 
-/** Unpacks one verified tarball into `<modules>/<entry.path>`; npm tarballs hold a single top folder (usually `package`). */
-async function install(entry: WebRuntimePackage, data: Uint8Array, modules: string, scratch: string): Promise<void> {
+/** Downloads and unpacks one verified tarball into `<modules>/<entry.path>`; npm tarballs hold a single top folder. */
+async function install(entry: WebRuntimePackage, modules: string, scratch: string): Promise<void> {
   const work = path.join(scratch, randomUUID());
-  await mkdir(work, { recursive: true });
+  await mkdir(work);
   try {
     const archive = path.join(work, 'package.tgz');
-    await writeFile(archive, data);
+    const signal = AbortSignal.timeout(180_000);
+    const response = await fetch(entry.url, { signal });
+    await writeVerifiedTarball(entry, response, archive, { signal });
     const unpacked = path.join(work, 'out');
     await mkdir(unpacked);
     await run(systemTar(), ['-xzf', archive, '-C', unpacked], { timeout: 120_000 });
@@ -77,7 +128,7 @@ async function locate(progress: Progress): Promise<string> {
     return path.join(dist, 'web-runtime', 'node_modules');
   }
   const text = await readFile(manifestFile, 'utf8');
-  const manifest = JSON.parse(text) as WebRuntimeManifest;
+  const manifest: unknown = JSON.parse(text);
   validateManifest(manifest);
   const name = `web-runtime-${createHash('sha256').update(text).digest('hex').slice(0, 16)}`;
   const target = path.join(CACHE, name);
@@ -87,8 +138,8 @@ async function locate(progress: Progress): Promise<string> {
   const staging = `${target}.partial-${randomUUID()}`;
   const modules = path.join(staging, 'node_modules');
   const scratch = path.join(staging, '.download');
-  await mkdir(scratch, { recursive: true });
   try {
+    await mkdir(scratch, { recursive: true });
     // Parents before children: a nested package is unpacked inside its parent's node_modules.
     const ordered = [...manifest.packages].sort((a, b) => a.path.split('/node_modules/').length - b.path.split('/node_modules/').length);
     const depths = [...new Set(ordered.map((entry) => entry.path.split('/node_modules/').length))];
@@ -96,10 +147,14 @@ async function locate(progress: Progress): Promise<string> {
     for (const depth of depths) {
       const level = ordered.filter((entry) => entry.path.split('/node_modules/').length === depth);
       for (let i = 0; i < level.length; i += PARALLEL) {
-        await Promise.all(level.slice(i, i + PARALLEL).map(async (entry) => {
-          await install(entry, await download(entry), modules, scratch);
-          done++;
-        }));
+        const installs = level.slice(i, i + PARALLEL).map((entry) => install(entry, modules, scratch));
+        try { await Promise.all(installs); }
+        catch (error) {
+          // Let in-flight installers close their files before the staging folder is removed.
+          await Promise.allSettled(installs);
+          throw error;
+        }
+        done += installs.length;
         progress(`Downloading the Vue / TypeScript service (first use): ${done}/${ordered.length}`);
       }
     }

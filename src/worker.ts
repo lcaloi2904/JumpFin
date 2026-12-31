@@ -1,11 +1,9 @@
 import type { OrcaWorkerApi, PanelRequestContext } from 'orca/worker';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
+import { MAX_SOURCE_BYTES, readSource, sourceRoots } from './source-access';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { activeWorkspace, CLI, CLI_ENV, documentContext, grepFiles, inside, sourceFiles, matchDocument } from './project';
-import { parseEndpoints, type Endpoint } from './endpoints';
-import { detectProjectJdk, runtimeName } from './project-jdk';
-import { injectionName, rankBean } from './beans';
+import { activeWorkspace, CLI, CLI_ENV, documentContext, inside, sourceFiles, matchDocument } from './project';
 import { ensureRuntime, run, type Runtime } from './runtime';
 import { LanguageServer } from './language-server';
 import { WebLanguageServer } from './web-language-server';
@@ -13,14 +11,17 @@ import type { NavigationServer } from './navigation-server';
 import { languageForPath } from './languages';
 import { NavigationHistory } from './history';
 import { searchTargets, sourcePreview, uniqueTargets } from './candidates';
-import { describeTarget, describeVirtualTarget, moduleOf } from './target-source';
+import { describeTargets, moduleOf } from './target-source';
+import { createEndpointSearch } from './endpoint-search';
+import { detectProjectJdk, runtimeName } from './project-jdk';
+import { injectionName } from './beans';
 import { errorMessage, SESSION_LOST, type DocumentContext, type LocationSnapshot, type NavigationKind, type Range, type Settings, type Target, type Workspace } from './types';
 import { registerReview } from './review-worker';
 import { excludeFromGit, isLibrarySource, librarySourcePath, writeLibrarySource } from './library-source';
 import { hostActiveWorkspace } from './host-workspace';
 
-type Session = { context: DocumentContext; text: string; lastUsed: number };
-type ServerEntry = { server: NavigationServer; lastUsed: number };
+type Session = { context: DocumentContext; text: string; lastUsed: number; roots?: string[] };
+type ServerEntry = { server: NavigationServer; lastUsed: number; runtime?: Runtime };
 let cleanup: (() => void) | undefined;
 
 function object(input: unknown): Record<string, unknown> {
@@ -36,15 +37,22 @@ function source(input: unknown): string {
 function withLoggedHandlers(host: OrcaWorkerApi): OrcaWorkerApi {
   const handle = (name: string, handler: (input: unknown, caller: PanelRequestContext) => unknown) => host.panels.handle(name as never, (async (input: unknown, caller: PanelRequestContext) => {
     try { return await handler(input, caller); }
-    catch (error) { host.log(`${name} failed: ${errorMessage(error)}`); throw error; }
+    catch (error) {
+      host.log(`${name} failed`);
+      if (error instanceof Error && ('cmd' in error || 'stdout' in error || 'stderr' in error)) throw new Error(errorMessage(error));
+      throw error;
+    }
   }) as never);
   return { ...host, panels: { handle: handle as unknown as OrcaWorkerApi['panels']['handle'], post: host.panels.post.bind(host.panels) as OrcaWorkerApi['panels']['post'] } };
 }
 
 export default function activate(host: OrcaWorkerApi): void {
   const orca = withLoggedHandlers(host);
-  // Names only, never values: the worker may run with a reduced environment and this is the quickest way to know which.
-  orca.log(`worker environment: ${Object.keys(process.env).sort().join(',')} | executable: ${process.execPath} | cwd: ${process.cwd()}`);
+  const trustedWorkspaces = new Set<string>();
+  const awaitingTrust = new Map<string, DocumentContext>();
+  async function currentWorkspace(): Promise<Workspace> {
+    return await hostActiveWorkspace(orca.host).catch(() => undefined) ?? activeWorkspace();
+  }
   const sessions = new Map<string, Session>();
   const servers = new Map<string, ServerEntry>();
   const pending = new Map<string, LocationSnapshot & { navigationId: number; at: number }>();
@@ -53,7 +61,9 @@ export default function activate(host: OrcaWorkerApi): void {
   const histories = new Map<string, NavigationHistory>();
   const attachVersions = new Map<string, number>();
   const sourceChoices = new Map<string, { workspace: Workspace; candidates: string[] }>();
-  let runtime: Promise<Runtime> | undefined;
+  const recents = new Map<string, string[]>();
+  const searchEndpoints = createEndpointSearch();
+  let runtime: Promise<{ base: Runtime; detect: boolean }> | undefined;
   const progressUpdates = new Map<string, string>();
   let progressTimer: ReturnType<typeof setTimeout> | undefined;
   function flushProgress(): void {
@@ -65,7 +75,6 @@ export default function activate(host: OrcaWorkerApi): void {
     if (progressUpdates.size) { progressTimer = setTimeout(flushProgress, 250); progressTimer.unref(); }
   }
   function postProgress(panel: string, message: string): void {
-    orca.log(`progress: ${message}`);
     progressUpdates.set(panel, message);
     if (!progressTimer) { progressTimer = setTimeout(flushProgress, 250); progressTimer.unref(); }
   }
@@ -82,8 +91,14 @@ export default function activate(host: OrcaWorkerApi): void {
     const java = languageForPath(session.context.path) === 'java';
     let resolved: Runtime | undefined;
     if (java) {
-      if (!runtime) runtime = orca.settings.get().then((settings) => ensureRuntime(settings as Settings, serverProgress)).catch((error) => { runtime = undefined; throw error; });
-      resolved = await runtime;
+      if (!runtime) runtime = orca.settings.get().then(async (value) => {
+        const settings = value as Settings;
+        return { base: await ensureRuntime(settings, serverProgress), detect: !settings.projectJavaHome?.trim() };
+      }).catch((error) => { runtime = undefined; throw error; });
+      const { base, detect } = await runtime;
+      // Project JDKs belong to a single server, never to the shared launch configuration.
+      const jdk = detect ? await detectProjectJdk(root) : undefined;
+      resolved = jdk ? { ...base, projectJavaHome: jdk.home, projectJavaName: runtimeName(jdk.major) } : base;
     }
     // Another editor can finish preparing the same server while this one awaits the runtime.
     const current = servers.get(key);
@@ -92,13 +107,9 @@ export default function activate(host: OrcaWorkerApi): void {
       const oldest = [...servers].sort((a, b) => a[1].lastUsed - b[1].lastUsed)[0];
       if (oldest) { oldest[1].server.dispose(); servers.delete(oldest[0]); }
     }
-    if (java && !(await orca.settings.get() as Settings).projectJavaHome) {
-      // No project JDK configured: use the installed one the build file asks for (pom.xml / build.gradle), if there is one.
-      const jdk = await detectProjectJdk(root).catch(() => undefined);
-      if (jdk) { resolved = { ...resolved!, projectJavaHome: jdk.home, projectJavaName: runtimeName(jdk.major) }; orca.log(`Project JDK detected from the build file: Java ${jdk.major} at ${jdk.home}`); }
-    }
-    const server = java ? new LanguageServer(root, resolved!, serverProgress, (message) => orca.log(message)) : new WebLanguageServer(root, serverProgress, (message) => orca.log(message));
-    servers.set(key, { server, lastUsed: Date.now() });
+    // Language-server diagnostics may include source, repository URLs and build output.
+    const server = java ? new LanguageServer(root, resolved!, serverProgress) : new WebLanguageServer(root, serverProgress);
+    servers.set(key, { server, lastUsed: Date.now(), runtime: resolved });
     return server;
   }
 
@@ -136,7 +147,7 @@ export default function activate(host: OrcaWorkerApi): void {
       if (Date.now() - jump.at > 15_000) break;
       try {
         const file = await realpath(fileURLToPath(uri));
-        if (inside(workspace.root, file) && (await readFile(file, 'utf8')).replace(/\r\n/g, '\n') === wanted) return file;
+        if ((await readSource(file, [workspace.root])).replace(/\r\n/g, '\n') === wanted) return file;
       } catch { /* gone or unreadable: fall back to the scan */ }
     }
     return undefined;
@@ -162,7 +173,7 @@ export default function activate(host: OrcaWorkerApi): void {
       // The tab is positioned by the 'reveal' below (editor.open takes no line), so the API is enough.
       // The API wants a path relative to the workspace, with forward slashes.
       const relative = path.relative(session.context.workspace.root, file).split(path.sep).join('/');
-      opened = await orca.host.call('editor.open', { workspaceId: hostId, path: relative }).then(() => true, (error) => { orca.log(`editor.open failed, falling back to the CLI: ${errorMessage(error)}`); return false; });
+      opened = await orca.host.call('editor.open', { workspaceId: hostId, path: relative }).then(() => true, () => { orca.log('editor.open failed, falling back to the CLI'); return false; });
     }
     if (!opened) await run(CLI, ['file', 'open', file, '--line', String(target.range.start.line + 1), '--column', String(target.range.start.character + 1), '--worktree', session.context.workspace.selector, '--focus', '--json'], { timeout: 12_000, env: CLI_ENV });
     for (const [panel, other] of sessions) {
@@ -178,46 +189,54 @@ export default function activate(host: OrcaWorkerApi): void {
     orca.panels.post('progress', { message: 'Identifying the current file…' }, { panel: caller.panel.id });
     const started = Date.now();
     const lap = (stage: string) => orca.log(`attach ${stage}: ${Date.now() - started} ms`);
-    // How long the editor frame took from navigation start until it asked to attach: what is ours vs what Orca spends opening the tab.
-    const marks = data.marks && typeof data.marks === 'object' ? Object.entries(data.marks as Record<string, unknown>).filter(([, v]) => typeof v === 'number').map(([k, v]) => `${k}=${v}`).join(' ') : '';
-    lap(`start (editor loaded in ${typeof data.loadedMs === 'number' ? data.loadedMs : '?'} ms; ${marks})`);
-    // In-process API first (milliseconds); the CLI (about a second per call) when the API is unavailable or ambiguous.
-    const viaApi = await hostActiveWorkspace(orca.host, (message) => orca.log(message)).catch((error) => { orca.log(`Orca API unavailable, falling back to the CLI: ${errorMessage(error)}`); return undefined; });
-    const workspace = viaApi ?? await activeWorkspace().catch((error) => { orca.log(`attach workspace failed: ${errorMessage(error)}`); throw error; });
-    lap(`workspace (${viaApi ? 'API' : 'CLI'})`);
-    // A tab we just opened ourselves for a jump: its file is known, so skip scanning the whole workspace (verified by content).
-    const expected = typeof data.path === 'string' ? undefined : await expectedDestination(workspace, text);
-    const candidates = expected ? [expected] : await matchDocument(workspace.root, text, data.readOnly === true).catch((error) => { orca.log(`attach match failed: ${errorMessage(error)}`); throw error; });
+    const prompt = awaitingTrust.get(caller.panel.id);
+    awaitingTrust.delete(caller.panel.id);
+    const workspace = await currentWorkspace();
+    lap('workspace');
+    const approving = data.trustWorkspace !== undefined;
+    if (approving && (!prompt || data.trustWorkspace !== prompt.workspace.root || workspace.root !== prompt.workspace.root)) {
+      throw new Error('The workspace changed; reconnect before granting trust');
+    }
+    // Approval resumes the identified document, including any edits made while the prompt was visible.
+    const expected = approving ? prompt!.path : typeof data.path === 'string' ? undefined : await expectedDestination(workspace, text);
+    const candidates = expected ? [expected] : await matchDocument(workspace.root, text, data.readOnly === true);
     lap(`candidates=${candidates.length}${expected ? ' (expected target)' : ''}`);
     if (attachVersions.get(caller.panel.id) !== attachVersion) throw new Error('File changed; the previous identification was cancelled');
     sourceChoices.set(caller.panel.id, { workspace, candidates });
     const chosen = typeof data.path === 'string' ? data.path : candidates.length === 1 ? candidates[0] : undefined;
     if (!chosen) {
-      if (!candidates.length) throw new Error(data.readOnly === true ? 'This read-only source differs from the workspace version; open the historical version from the OrcaJ commit reader' : 'The matching file was not found in the current workspace; save the file and reconnect');
+      if (!candidates.length) throw new Error(data.readOnly === true ? 'This read-only source differs from the workspace version; open the historical version from the JumpFin commit reader' : 'The matching file was not found in the current workspace; save the file and reconnect');
       return { candidates: candidates.map((file) => ({ path: file, label: path.relative(workspace.root, file) })) };
     }
     if (!candidates.includes(chosen)) throw new Error('The file match changed; choose again');
     const context = await documentContext(chosen, workspace);
     if (attachVersions.get(caller.panel.id) !== attachVersion) throw new Error('File changed; the previous identification was cancelled');
     const previous = sessions.get(caller.panel.id);
+    sessions.delete(caller.panel.id);
+    permitted.delete(caller.panel.id);
+    if (previous && previous.context.uri !== context.uri && ![...sessions.values()].some((other) => other.context.uri === previous.context.uri)) {
+      void servers.get(serverKey(previous.context))?.server.close(previous.context.uri).catch(() => orca.log('Document close failed'));
+    }
+    if (caller.signal.aborted) throw new Error('Request cancelled');
+    if (approving) trustedWorkspaces.add(workspace.root);
+    // Only approved documents acquire a session. Every language-service handler requires one.
+    if (!trustedWorkspaces.has(workspace.root)) {
+      awaitingTrust.set(caller.panel.id, context);
+      return { uri: context.uri, path: context.path, trustRequired: workspace.root };
+    }
     const session = { context, text, lastUsed: Date.now() };
     sessions.set(caller.panel.id, session);
-    orca.log(`Java file bound: ${context.path}`);
-    if (!isLibrarySource(context.path)) {
-      const key = context.workspace.selector;
-      recents.set(key, [context.path, ...(recents.get(key) ?? []).filter((file) => file !== context.path)].slice(0, 40));
-    }
-    if (previous && previous.context.uri !== context.uri && ![...sessions.values()].some((other) => other.context.uri === previous.context.uri)) {
-      void servers.get(serverKey(previous.context))?.server.close(previous.context.uri).catch((error) => orca.log(errorMessage(error)));
-    }
     permitted.set(caller.panel.id, new Set([context.uri]));
+    if (!isLibrarySource(context.path)) {
+      const recent = recents.get(workspace.root) ?? [];
+      recents.set(workspace.root, [context.path, ...recent.filter((file) => file !== context.path)].slice(0, 40));
+    }
     const location = pending.get(context.uri);
     const selection = location?.range ?? null;
-    if (location) orca.log(`Java target position: ${context.path}:${location.range.start.line + 1}${location.viewport ? ' (restoring scroll position)' : ''}`);
     void serverFor(session).then(async (server) => { await server.sync(context.uri, text); await server.whenReady(); })
       .then(() => { if (sessions.get(caller.panel.id) === session) orca.panels.post('server-state', { ready: true }, { panel: caller.panel.id }); })
       .catch((error) => {
-        orca.log(`language server failed: ${errorMessage(error)}`);
+        orca.log('Language server startup failed');
         if (sessions.get(caller.panel.id) !== session) return;
         orca.panels.post('server-state', { ready: false, failed: true }, { panel: caller.panel.id });
         orca.panels.post('progress', { message: errorMessage(error) }, { panel: caller.panel.id });
@@ -231,110 +250,97 @@ export default function activate(host: OrcaWorkerApi): void {
     const destination = pending.get(session.context.uri);
     if (data.uri === session.context.uri && destination && destination.navigationId === data.navigationId) {
       pending.delete(session.context.uri);
-      orca.log(`Java located: ${session.context.path}:${destination.range.start.line + 1}`);
     }
     return { ok: true };
   });
 
-  async function targetText(session: Session, target: Target, signal?: AbortSignal): Promise<string> {
-    const buffer = [...sessions.values()].find((other) => other.context.uri === target.uri);
-    if (buffer) return buffer.text;
-    if (target.uri.startsWith('file:')) return readFile(fileURLToPath(target.uri), 'utf8');
-    if (target.uri.startsWith('jdt:')) return (await serverFor(session)).virtualText(target.uri, signal);
-    throw new Error('Unsupported target document type');
+  async function rootsFor(session: Session): Promise<string[]> {
+    if (session.roots) return session.roots;
+    const workspace = session.context.workspace.root;
+    const roots = await sourceRoots(workspace, servers.get(serverKey(session.context))?.runtime);
+    if (roots[0] !== workspace) throw new Error('The workspace changed; reconnect before navigating');
+    return session.roots = roots;
+  }
+
+  async function fileText(session: Session, uri: string, roots: readonly string[], maxBytes = MAX_SOURCE_BYTES): Promise<string> {
+    for (const other of sessions.values()) {
+      if (other.context.workspace.root === session.context.workspace.root && other.context.uri === uri) {
+        if (Buffer.byteLength(other.text) > maxBytes) throw new Error('Source exceeds preview limit');
+        return other.text;
+      }
+    }
+    return readSource(fileURLToPath(uri), roots, maxBytes);
   }
 
   orca.panels.handle('preview-source', async (input, caller) => {
     const selected = object(input).path;
     const choices = sourceChoices.get(caller.panel.id);
     if (typeof selected !== 'string' || !choices?.candidates.includes(selected)) throw new Error('The candidates for the current file changed; choose again');
-    return sourcePreview(await readFile(selected, 'utf8'), { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, path.relative(choices.workspace.root, selected));
+    return sourcePreview(await readSource(selected, [choices.workspace.root]), { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, path.relative(choices.workspace.root, selected));
   });
 
   orca.panels.handle('preview', async (input, caller) => {
     const target = object(input) as unknown as Target;
     const session = sessionFor(caller);
     if (!permitted.get(caller.panel.id)?.has(target.uri)) throw new Error('The preview target expired; query again');
-    return sourcePreview(await targetText(session, target, caller.signal), target.range, target.label);
+    const text = target.uri.startsWith('jdt:') ? await (await serverFor(session)).virtualText(target.uri, caller.signal)
+      : await fileText(session, target.uri, await rootsFor(session));
+    return sourcePreview(text, target.range, target.label);
   });
+
+  function authorizeResults(session: Session, caller: PanelRequestContext, targets: Target[]): void {
+    if (caller.signal.aborted || sessions.get(caller.panel.id) !== session) throw new Error('Navigation query cancelled');
+    const allowed = permitted.get(caller.panel.id)!;
+    for (const target of targets) allowed.add(target.uri);
+  }
+
+  function fileTarget(root: string, file: string): Target {
+    const label = path.relative(root, file);
+    const point = { line: 0, character: 0 };
+    return { uri: pathToFileURL(file).href, label, symbol: path.basename(file), module: moduleOf(root, label), range: { start: point, end: point } };
+  }
 
   orca.panels.handle('files', async (input, caller) => {
     const session = sessionFor(caller);
     const query = object(input).query;
     if (typeof query !== 'string' || query.length > 300) throw new Error('Invalid file search query');
     const files = (await sourceFiles(session.context.workspace.root)).filter((file) => !isLibrarySource(file));
-    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-    const targets = searchTargets(files.map((file) => ({ uri: pathToFileURL(file).href, label: path.relative(session.context.workspace.root, file), symbol: path.basename(file), module: moduleOf(session.context.workspace.root, path.relative(session.context.workspace.root, file)), range })), query);
+    const targets = searchTargets(files.map((file) => fileTarget(session.context.workspace.root, file)), query);
     const shown = targets.slice(0, 100);
-    const allowed = permitted.get(caller.panel.id)!;
-    for (const target of shown) allowed.add(target.uri);
+    authorizeResults(session, caller, shown);
     return { targets: shown, total: targets.length };
   });
 
-  // Spring endpoints by path: read from the annotations, cached per file (size + mtime) so the second search is instant.
-  const endpointCache = new Map<string, { stamp: string; endpoints: Endpoint[] }>();
   orca.panels.handle('endpoints', async (input, caller) => {
     const session = sessionFor(caller);
     const query = object(input).query;
     if (typeof query !== 'string' || query.length > 300) throw new Error('Invalid endpoint search query');
-    const root = session.context.workspace.root;
-    const files = (await grepFiles(root, '@(Get|Post|Put|Delete|Patch|Request)Mapping', 'java')).filter((file) => !isLibrarySource(file));
-    const all: Target[] = [];
-    for (const file of files) {
-      const real = await realpath(file).catch(() => null);
-      if (!real || !inside(root, real)) continue;
-      const info = await stat(real).catch(() => null);
-      if (!info) continue;
-      const stamp = `${info.size}:${info.mtimeMs}`;
-      let entry = endpointCache.get(real);
-      if (entry?.stamp !== stamp) {
-        const text = await readFile(real, 'utf8').catch(() => '');
-        entry = { stamp, endpoints: parseEndpoints(text) };
-        endpointCache.set(real, entry);
-      }
-      const relative = path.relative(root, real);
-      const module = moduleOf(root, relative);
-      for (const endpoint of entry.endpoints) {
-        const position = { line: endpoint.line, character: endpoint.character };
-        all.push({ uri: pathToFileURL(real).href, range: { start: position, end: { line: endpoint.line, character: endpoint.character + endpoint.methodName.length } }, label: relative, symbol: `${endpoint.method} ${endpoint.path}`, signature: `${endpoint.className}#${endpoint.methodName}`, module, source: 'project' });
-      }
-    }
-    const targets = searchTargets(all, query);
-    const shown = targets.slice(0, 100);
-    const allowed = permitted.get(caller.panel.id)!;
-    for (const target of shown) allowed.add(target.uri);
-    orca.log(`Endpoints: ${all.length} in ${files.length} files, ${targets.length} match "${query}"`);
-    return { targets: shown, total: targets.length };
+    const result = await searchEndpoints(session.context.workspace.root, query, caller.signal);
+    authorizeResults(session, caller, result.targets);
+    return result;
   });
 
-  // Recent files of this workspace (Ctrl+E), most recent first, current file excluded. Kept while the worker lives.
-  const recents = new Map<string, string[]>();
   orca.panels.handle('recent', async (_input, caller) => {
     const session = sessionFor(caller);
     const root = session.context.workspace.root;
-    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-    const allowed = permitted.get(caller.panel.id)!;
     const targets: Target[] = [];
-    for (const file of recents.get(session.context.workspace.selector) ?? []) {
-      if (file === session.context.path || !await stat(file).then(() => true, () => false)) continue;
-      const relative = path.relative(root, file);
-      const target = { uri: pathToFileURL(file).href, range, label: relative, symbol: path.basename(file), module: moduleOf(root, relative), source: 'project' as const };
-      allowed.add(target.uri);
-      targets.push(target);
+    for (const file of recents.get(root) ?? []) {
+      if (file === session.context.path) continue;
+      const resolved = await realpath(file).catch(() => undefined);
+      if (resolved === file && inside(root, file)) targets.push(fileTarget(root, file));
     }
+    authorizeResults(session, caller, targets);
     return { targets };
   });
 
-  // Outline of the current file (Ctrl+F12) and callers of the method under the cursor (Ctrl+Alt+H).
   orca.panels.handle('structure', async (input, caller) => {
     const session = sessionFor(caller);
     const text = source(object(input).text);
     session.text = text;
     const server = await serverFor(session);
-    if (!server.symbols) return { targets: [] };
-    const targets = await server.symbols(session.context.uri, text, caller.signal);
-    const allowed = permitted.get(caller.panel.id)!;
-    for (const target of targets) allowed.add(target.uri);
+    const targets = await server.symbols?.(session.context.uri, text, caller.signal) ?? [];
+    if (session.text !== text) return { targets: [] };
+    authorizeResults(session, caller, targets);
     return { targets };
   });
 
@@ -342,21 +348,15 @@ export default function activate(host: OrcaWorkerApi): void {
     const session = sessionFor(caller);
     const data = object(input);
     const text = source(data.text);
-    const position = object(data.position);
-    if (!Number.isInteger(position.line) || !Number.isInteger(position.character) || Number(position.line) < 0 || Number(position.character) < 0) throw new Error('Invalid position');
+    const { line, character } = object(data.position);
+    if (typeof line !== 'number' || typeof character !== 'number' || !Number.isInteger(line) || !Number.isInteger(character) || line < 0 || character < 0) throw new Error('Invalid position');
     session.text = text;
     const server = await serverFor(session);
-    if (!server.incomingCalls) return { targets: [] };
-    const found = uniqueTargets(await server.incomingCalls(session.context.uri, text, { line: Number(position.line), character: Number(position.character) }, caller.signal));
-    const allowed = permitted.get(caller.panel.id)!;
-    const texts = new Map<string, string>();
-    const targets: Target[] = [];
-    for (const target of found.slice(0, 200)) {
-      allowed.add(target.uri);
-      if (!target.uri.startsWith('file:')) { targets.push(describeVirtualTarget(target)); continue; }
-      if (!texts.has(target.uri)) texts.set(target.uri, await targetText(session, target, caller.signal).catch(() => ''));
-      targets.push({ ...describeTarget(target, texts.get(target.uri)!, session.context.workspace.root), symbol: target.symbol });
-    }
+    const targets = uniqueTargets(await server.incomingCalls?.(session.context.uri, text, { line, character }, caller.signal) ?? []).slice(0, 200);
+    const roots = await rootsFor(session);
+    await describeTargets(targets, session.context.workspace.root, (uri, limit) => fileText(session, uri, roots, limit), caller.signal);
+    if (session.text !== text) return { targets: [] };
+    authorizeResults(session, caller, targets);
     return { targets };
   });
 
@@ -377,7 +377,7 @@ export default function activate(host: OrcaWorkerApi): void {
     return tokens;
   });
 
-  const disposeReview = registerReview(orca, (context, text) => serverFor({ context, text, lastUsed: Date.now() }));
+  const disposeReview = registerReview(orca, currentWorkspace, (context, text) => serverFor({ context, text, lastUsed: Date.now() }));
 
   orca.panels.handle('navigate', async (input, caller) => {
     const navigationStarted = Date.now();
@@ -400,29 +400,12 @@ export default function activate(host: OrcaWorkerApi): void {
       targets = uniqueTargets(await server.navigate(session.context.uri, text, point, 'references', caller.signal));
     }
     if (sessions.get(caller.panel.id) !== session) throw new Error('File changed; the previous navigation query was cancelled');
-    orca.log(`Java ${kind}: ${session.context.path}:${Number(position.line) + 1}:${Number(position.character) + 1} -> ${targets.length} results (${Date.now() - navigationStarted} ms)`);
-    const allowed = permitted.get(caller.panel.id)!;
-    const texts = new Map<string, string>();
-    for (let index = 0; index < targets.length; index++) {
-      const target = targets[index];
-      allowed.add(target.uri);
-      if (target.uri.startsWith('file:')) {
-        if (!texts.has(target.uri)) texts.set(target.uri, await targetText(session, target, caller.signal).catch(() => ''));
-        targets[index] = describeTarget(target, texts.get(target.uri)!, session.context.workspace.root);
-      } else targets[index] = describeVirtualTarget(target);
-    }
-    if (effectiveKind === 'implementation' && targets.length > 1) {
-      // Several candidates for one injection point: put the one Spring would pick first, and say why.
-      const wanted = injectionName(text.split(/\r?\n/)[point.line] ?? '', point.character);
-      const ranked = targets.map((target, order) => {
-        const body = texts.get(target.uri);
-        if (!target.uri.startsWith('file:') || body === undefined) return { target, order, rank: 20 };
-        const { rank, badges } = rankBean(body, target.range, target.symbol, fileURLToPath(target.uri), wanted);
-        return { target: badges.length ? { ...target, signature: `${badges.join(' · ')} — ${target.signature ?? ''}` } : target, order, rank };
-      });
-      ranked.sort((a, b) => a.rank - b.rank || a.order - b.order);
-      targets = ranked.map((item) => item.target);
-    }
+    orca.log(`${kind}: ${targets.length} results (${Date.now() - navigationStarted} ms)`);
+    const roots = await rootsFor(session);
+    const injection = effectiveKind === 'implementation' && targets.length > 1 && languageForPath(session.context.path) === 'java'
+      ? { name: injectionName(text.split(/\r?\n/)[point.line] ?? '', point.character) } : undefined;
+    await describeTargets(targets, session.context.workspace.root, (uri, limit) => fileText(session, uri, roots, limit), caller.signal, injection);
+    authorizeResults(session, caller, targets);
     return { targets, kind: effectiveKind };
   });
 
@@ -443,21 +426,21 @@ export default function activate(host: OrcaWorkerApi): void {
         await writeLibrarySource(session.context.workspace.root, copy, text);
         await excludeFromGit(session.context.workspace.root);
         await openFile(session, { ...target, uri: pathToFileURL(copy).href });
-        orca.log(`Library source opened: ${copy}:${target.range.start.line + 1} (${Date.now() - openStarted} ms)`);
+        orca.log(`Library source opened (${Date.now() - openStarted} ms)`);
         recordJump(session, origin);
         return { opened: true };
-      } catch (error) {
-        orca.log(`Could not open the source as a tab, showing it in the panel: ${errorMessage(error)}`);
+      } catch {
+        orca.log('Could not open the source as a tab, showing it in the panel');
         return { virtual: true, text, uri: target.uri, range: target.range, label: target.label };
       }
     };
     if (target.uri.startsWith('jdt:')) return asLibraryTab(await (await serverFor(session)).virtualText(target.uri, caller.signal));
     if (!target.uri.startsWith('file:')) throw new Error('The current target document type is not supported');
     const file = await realpath(fileURLToPath(target.uri));
-    if (!inside(session.context.workspace.root, file)) return asLibraryTab(await readFile(file, 'utf8'));
+    if (!inside(session.context.workspace.root, file)) return asLibraryTab(await readSource(file, await rootsFor(session)));
     const origin = originOf(session, data.origin, data.originViewport);
     await openFile(session, target);
-    orca.log(`Java opened: ${file}:${target.range.start.line + 1} (${Date.now() - openStarted} ms)`);
+    orca.log(`Source opened (${Date.now() - openStarted} ms)`);
     recordJump(session, origin);
     return { opened: true };
   });
@@ -524,7 +507,6 @@ export default function activate(host: OrcaWorkerApi): void {
     for (const [panel, other] of sessions) {
       if (other.context.workspace.selector === session.context.workspace.selector) orca.panels.post('history', history.state, { panel });
     }
-    if (target) orca.log(`Java ${data.direction}: ${target.uri}:${target.range.start.line + 1}`);
     return { target: target ?? null };
   });
 
@@ -535,6 +517,7 @@ export default function activate(host: OrcaWorkerApi): void {
     servers.delete(serverKey(session.context));
     if (current) await (current.terminate?.() ?? Promise.resolve(current.dispose()));
     runtime = undefined;
+    for (const current of sessions.values()) current.roots = undefined;
     await (await serverFor(session)).sync(session.context.uri, session.text);
     return { ok: true };
   });
@@ -545,6 +528,7 @@ export default function activate(host: OrcaWorkerApi): void {
     progressUpdates.delete(caller.panel.id);
     permitted.delete(caller.panel.id);
     attachVersions.delete(caller.panel.id);
+    awaitingTrust.delete(caller.panel.id);
     sourceChoices.delete(caller.panel.id);
     if (session && ![...sessions.values()].some((other) => other.context.uri === session.context.uri)) await servers.get(serverKey(session.context))?.server.close(session.context.uri);
     return { ok: true };

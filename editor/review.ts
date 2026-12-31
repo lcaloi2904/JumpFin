@@ -1,4 +1,4 @@
-import { EditorState, Prec } from '@codemirror/state';
+import { Compartment, EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { MergeView, goToNextChunk, goToPreviousChunk } from '@codemirror/merge';
 import { codeEditor, languageForPath } from './language';
@@ -12,6 +12,10 @@ const element = <T extends HTMLElement>(id: string) => document.getElementById(i
 const repository = element<HTMLSelectElement>('repository');
 const revision = element<HTMLInputElement>('revision');
 const files = element('files');
+const trustBar = element('trust');
+const approve = element<HTMLButtonElement>('approve');
+const semanticMode = new Compartment();
+let trusted = false;
 const status = (message: string) => { element('status').textContent = message; };
 const request = <T>(name: string, input: unknown = {}, signal?: AbortSignal) => orca.plugin.request(name, input as never, { timeoutMs: 120_000, signal }) as Promise<T>;
 let merge: MergeView | undefined;
@@ -24,10 +28,10 @@ let lastSide: 'before' | 'after' = 'after';
 let documents: { before?: RevisionDocument; after?: RevisionDocument } = {};
 let commit: ReviewCommit | undefined;
 const documentSession = await orca.document!.session();
-let preferences: { workspace?: string; repository?: string; revision?: string; file?: string } = {};
+const preferences: { repository?: string; revision?: string; file?: string } = {};
 try {
   const value = JSON.parse(documentSession.value || '{}');
-  for (const key of ['workspace', 'repository', 'revision', 'file'] as const) if (typeof value?.[key] === 'string') preferences[key] = value[key];
+  for (const key of ['repository', 'revision', 'file'] as const) if (typeof value?.[key] === 'string') preferences[key] = value[key];
 } catch { status('Invalid review configuration; the current workspace will be used'); }
 await setupPalette(element<HTMLSelectElement>('syntax-palette'));
 
@@ -53,6 +57,7 @@ function reveal(editor: EditorView, range: Range) {
 }
 
 async function definition(editor: EditorView, side: 'before' | 'after') {
+  if (!trusted) { status('Trust this diff to preview definitions'); approve.focus(); return; }
   loading?.abort();
   const current = generation;
   const selected = editor.state.selection.main.head;
@@ -81,20 +86,25 @@ async function definition(editor: EditorView, side: 'before' | 'after') {
   } catch (error) { if (!controller.signal.aborted && current === generation) status(errorMessage(error)); }
 }
 
+function semanticFor(side: 'before' | 'after', version: number) {
+  if (!trusted || languageForPath(documents[side]?.path ?? '') !== 'java') return [];
+  return semanticHighlighting(async (_text, signal) => {
+    try {
+      const tokens = await request<SemanticSpan[]>('review-semantic', { side, generation: version }, signal);
+      if (version === generation) status(tokens.length ? 'Java semantic coloring ready · Cmd/Ctrl+B to view the same-version definition' : 'Java syntax highlighting · Cmd/Ctrl+B to view the same-version definition');
+      return tokens;
+    } catch (error) {
+      if (version === generation && !signal.aborted) status(`Showing syntax highlighting; symbol analysis is unavailable for now: ${errorMessage(error)}`);
+      throw error;
+    }
+  });
+}
+
 function extensions(document: RevisionDocument | undefined, side: 'before' | 'after', version: number) {
   const language = languageForPath(document?.path ?? 'unknown.txt');
   return [codeEditor(language), theme, EditorState.readOnly.of(true), EditorView.editable.of(false),
     EditorView.contentAttributes.of({ 'aria-label': side === 'before' ? 'Parent commit code, read-only' : 'This commit code, read-only' }),
-    ...(document && language === 'java' ? semanticHighlighting(async (_text, signal) => {
-      try {
-        const tokens = await request<SemanticSpan[]>('review-semantic', { side, generation: version }, signal);
-        if (version === generation) status(tokens.length ? 'Java semantic coloring ready · Cmd/Ctrl+B to view the same-version definition' : 'Java syntax highlighting · Cmd/Ctrl+B to view the same-version definition');
-        return tokens;
-      } catch (error) {
-        if (version === generation && !signal.aborted) status(`Showing syntax highlighting; symbol analysis is unavailable for now: ${errorMessage(error)}`);
-        throw error;
-      }
-    }) : []),
+    semanticMode.of(semanticFor(side, version)),
     Prec.highest(keymap.of([{ key: 'Mod-b', run: (view) => { void definition(view, side); return true; } }, { key: 'F12', run: (view) => { void definition(view, side); return true; } }])),
     EditorView.domEventHandlers({
       focus(_event, view) { focused = view; lastSide = side; return false; },
@@ -110,12 +120,29 @@ function extensions(document: RevisionDocument | undefined, side: 'before' | 'af
     })];
 }
 
+approve.onclick = async () => {
+  if (!commit || !merge || trusted) return;
+  const id = loadId;
+  approve.disabled = true;
+  try {
+    await request('review-trust', { generation, repository: repository.value, revision: commit.revision, ...(commit.parent ? { parent: commit.parent } : {}) });
+    if (id !== loadId) return;
+    trusted = true;
+    trustBar.hidden = true;
+    merge.a.dispatch({ effects: semanticMode.reconfigure(semanticFor('before', generation)) });
+    merge.b.dispatch({ effects: semanticMode.reconfigure(semanticFor('after', generation)) });
+    status('Analysis enabled · Cmd/Ctrl+B to view the definition');
+  } catch (error) { if (id === loadId) status(errorMessage(error)); }
+  finally { approve.disabled = false; }
+};
+
 async function chooseFile(index: number) {
   const id = ++loadId;
   loading?.abort();
   closePreview();
   merge?.destroy(); merge = undefined;
   for (const child of Array.from(files.querySelectorAll<HTMLButtonElement>('button'))) child.setAttribute('aria-pressed', String(Number(child.dataset.index) === index));
+  trustBar.hidden = true;
   status('Reading commit files…');
   element('empty').hidden = false;
   try {
@@ -134,13 +161,16 @@ async function chooseFile(index: number) {
     element<HTMLButtonElement>('previous').disabled = element<HTMLButtonElement>('next').disabled = !merge.chunks.length;
     focused = documents.after ? merge.b : merge.a;
     lastSide = documents.after ? 'after' : 'before';
-    status('Commit diff, read-only · Java symbol analysis finishes in the background · Cmd/Ctrl+B to view the definition');
+    trustBar.hidden = trusted;
+    status(trusted ? 'Commit diff, read-only · Cmd/Ctrl+B to view the definition' : 'Commit diff, read-only · Language service off');
     goToNextChunk(focused);
   } catch (error) { if (id === loadId) { status(errorMessage(error)); element('empty').textContent = errorMessage(error); } }
 }
 
 async function loadCommit() {
   const id = ++loadId;
+  trusted = false;
+  trustBar.hidden = true;
   loading?.abort();
   closePreview();
   generation++;
@@ -153,6 +183,7 @@ async function loadCommit() {
     const selected = await request<ReviewCommit>('review-load', { repository: repository.value, revision: revision.value.trim() || 'HEAD' });
     if (id !== loadId) return;
     commit = selected;
+    element('trust-revisions').textContent = `${repository.value} · ${[selected.parent, selected.revision].filter(Boolean).map((ref) => ref!.slice(0, 12)).join(' and ')}`;
     preferences.repository = repository.value;
     const previousFile = preferences.revision === selected.revision ? preferences.file : undefined;
     preferences.revision = selected.revision;
@@ -194,8 +225,7 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') cl
 orca.plugin.on('review-progress', (data) => { const progress = data as { generation: number; message: string }; if (progress.generation === generation) status(progress.message); });
 window.addEventListener('pagehide', () => { loadId++; loading?.abort(); merge?.destroy(); preview?.destroy(); documentSession.dispose(); void request('review-detach').catch(() => {}); });
 try {
-  const result = await request<{ repositories: string[]; workspace: string; selector: string }>('review-initialize', preferences.workspace ? { workspace: preferences.workspace } : {});
-  preferences.workspace = result.selector;
+  const result = await request<{ repositories: string[]; workspace: string }>('review-initialize');
   repository.replaceChildren(...result.repositories.map((root) => new Option(root.split(/[\\/]/).pop() ?? root, root)));
   if (preferences.repository && result.repositories.includes(preferences.repository)) repository.value = preferences.repository;
   repository.title = result.workspace;

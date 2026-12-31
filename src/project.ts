@@ -1,11 +1,14 @@
 import { existsSync } from 'node:fs';
-import { readFile, realpath } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { run, withProfile } from './runtime';
-import { isLibrarySource } from './library-source';
+import { isLibrarySource, LIBRARY_FOLDER } from './library-source';
+import { inside, MAX_SOURCE_BYTES, readSourceDocument } from './source-access';
 import type { DocumentContext, Workspace } from './types';
 import { languageForPath, sourceExtensions } from './languages';
+
+export { inside };
 
 function bundled(...parts: string[]): string | undefined {
   const marker = '.app/Contents/';
@@ -49,20 +52,6 @@ export async function activeWorkspace(): Promise<Workspace> {
   return { root: await realpath(row.path), selector: row.address.worktree };
 }
 
-export async function workspaceBySelector(selector: string): Promise<Workspace> {
-  if (!selector || selector.length > 2000 || selector.includes('\0')) throw new Error('Invalid workspace identifier');
-  const { stdout } = await run(CLI, ['worktree', 'show', '--worktree', selector, '--json'], { timeout: 12_000, maxBuffer: 1024 * 1024, env: CLI_ENV });
-  const response = JSON.parse(stdout);
-  const row = response.result?.worktree;
-  if (!response.ok || !row || row.hostId && row.hostId !== 'local' || row.address?.environment !== 'local') throw new Error('The local workspace for the commit reader is unavailable');
-  return { root: await realpath(row.path), selector: row.address.worktree };
-}
-
-export function inside(root: string, file: string): boolean {
-  const relative = path.relative(root, file);
-  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-}
-
 export function sourceIdentity(text: string): { packageName: string; names: string[] } {
   const clean = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\r\n]*/g, '');
   const packageName = clean.match(/^\s*package\s+([\w.]+)\s*;/m)?.[1] ?? '';
@@ -74,46 +63,50 @@ export async function javaFiles(root: string): Promise<string[]> {
   return sourceFiles(root, ['java']);
 }
 
+const SOURCE_EXCLUSIONS = '!**/{.git,node_modules,.gradle,.idea,target,build,dist,.nuxt,.next,coverage}/**';
+
 export async function sourceFiles(root: string, extensions = sourceExtensions): Promise<string[]> {
-  const { stdout } = await run(RG, ['--files', '--hidden', ...extensions.flatMap((extension) => ['-g', `*.${extension}`]), '-g', '!**/{.git,node_modules,.gradle,.idea,target,build,dist,.nuxt,.next,coverage}/**', root], { timeout: 15_000, maxBuffer: 16 * 1024 * 1024 }).catch((error) => {
-    if (error.code === 1) return { stdout: '' };
-    throw error;
-  });
-  return stdout.split(/\r?\n/).filter(Boolean);
+  return listSourcePaths(['--files', ...extensions.flatMap((extension) => ['-g', `*.${extension}`])], root);
 }
 
-/** Files under `root` whose text matches the regular expression (ripgrep, so it respects the same exclusions as `sourceFiles`). */
-export async function grepFiles(root: string, pattern: string, extension: string): Promise<string[]> {
-  const { stdout } = await run(RG, ['-l', '--hidden', '-g', `*.${extension}`, '-g', '!**/{.git,node_modules,.gradle,.idea,target,build,dist,.orcaj}/**', '-e', pattern, root], { timeout: 15_000, maxBuffer: 16 * 1024 * 1024 }).catch((error) => {
+/** List matching project sources without scanning oversized files or materialized library copies. */
+export async function grepFiles(root: string, pattern: string, extension: string, signal?: AbortSignal): Promise<string[]> {
+  return listSourcePaths(['--files-with-matches', '--max-filesize', String(MAX_SOURCE_BYTES), '-g', `*.${extension}`, '--iglob', `!**/${LIBRARY_FOLDER}/**`, '-e', pattern], root, signal);
+}
+
+async function listSourcePaths(args: string[], root: string, signal?: AbortSignal): Promise<string[]> {
+  const { stdout } = await run(RG, ['--no-config', '--null', '--hidden', ...args, '-g', SOURCE_EXCLUSIONS, '--', root], { signal, timeout: 15_000, maxBuffer: 16 * 1024 * 1024 }).catch((error) => {
     if (error.code === 1) return { stdout: '' };
     throw error;
   });
-  return stdout.split(/\r?\n/).filter(Boolean);
+  return stdout.split('\0').filter(Boolean);
 }
 
 export async function matchDocument(root: string, text: string, exactOnly = false): Promise<string[]> {
   const identity = sourceIdentity(text);
   const java = /^\s*(?:package\s+[\w.]+\s*;|import\s+(?:static\s+)?[\w.*]+\s*;|public\s+(?:(?:abstract|final|sealed)\s+)*(?:class|interface|enum|record)\s)/m.test(text);
-  const files = await sourceFiles(root);
+  const canonicalRoot = await realpath(root);
+  const roots = [canonicalRoot];
+  const files = await sourceFiles(canonicalRoot);
   if (files.length > 50_000) throw new Error('The workspace has too many source files; open a specific project and try again');
   const named = java && identity.names.length ? files.filter((file) => file.endsWith('.java') && identity.names.includes(path.basename(file, '.java'))) : files;
   const candidates = named.length ? named : files;
   const exact: string[] = [];
   const semantic: string[] = [];
   const similar: { path: string; score: number }[] = [];
-  const lines = new Set(text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
+  const wanted = text.replace(/\r\n/g, '\n');
+  const lines = !exactOnly && text.length > 80 ? new Set(wanted.split('\n').map((line) => line.trim()).filter(Boolean)) : undefined;
   // Sequential, bounded reads keep big monorepos from exhausting file descriptors.
   for (const file of candidates) {
-    const canonical = await realpath(file).catch(() => null);
-    if (!canonical || !inside(root, canonical)) continue;
-    const source = await readFile(canonical, 'utf8').catch(() => null);
-    if (source === null) continue;
-    if (source.replace(/\r\n/g, '\n') === text.replace(/\r\n/g, '\n')) exact.push(canonical);
-    else if (isLibrarySource(canonical)) continue; // copies of library classes only match themselves
+    const candidate = await readSourceDocument(file, roots).catch(() => undefined);
+    if (!candidate) continue;
+    const { path: canonical, text: source } = candidate;
+    if (source.replace(/\r\n/g, '\n') === wanted) exact.push(canonical);
+    else if (exactOnly || isLibrarySource(canonical)) continue; // copies of library classes only match themselves
     else if (java && identity.names.length && canonical.endsWith('.java')) {
       const other = sourceIdentity(source);
       if (other.packageName === identity.packageName && other.names.some((name) => identity.names.includes(name))) semantic.push(canonical);
-    } else if (text.length > 80) {
+    } else if (lines) {
       const otherLines = new Set(source.split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
       const common = [...lines].filter((line) => otherLines.has(line)).length;
       const score = common / Math.max(lines.size, otherLines.size, 1);

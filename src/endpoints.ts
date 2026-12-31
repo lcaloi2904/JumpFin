@@ -4,87 +4,111 @@
  */
 export type Endpoint = { method: string; path: string; className: string; methodName: string; line: number; character: number };
 
-const MAPPING = /@(Get|Post|Put|Delete|Patch|Request)Mapping\b/g;
-const HTTP = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
+const HTTP: Record<string, true> = { GET: true, POST: true, PUT: true, DELETE: true, PATCH: true, HEAD: true, OPTIONS: true, TRACE: true };
+const MAX_ENDPOINTS = 4096;
+const MAX_COMPONENT_LENGTH = 8192;
+const MAX_ENDPOINT_TEXT = 1024 * 1024;
+
+function afterLiteral(text: string, start: number): number {
+  const quote = text[start];
+  const block = quote === '"' && text.startsWith('"""', start);
+  for (let i = start + (block ? 3 : 1); i < text.length; i++) {
+    if (text[i] === '\\') i++;
+    else if (block ? text.startsWith('"""', i) : text[i] === quote) return i + (block ? 3 : 1);
+    else if (!block && text[i] === '\n') return i;
+  }
+  return text.length;
+}
 
 /** Same length as the input: comments become spaces (newlines stay) so offsets still point into the original. */
 export function maskComments(text: string): string {
-  let out = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i], next = text[i + 1];
-    if (c === '"' && text.startsWith('"""', i)) {
-      const end = text.indexOf('"""', i + 3);
-      const stop = end < 0 ? text.length : end + 3;
-      out += text.slice(i, stop); i = stop - 1;
-    } else if (c === '"' || c === "'") {
-      let j = i + 1;
-      while (j < text.length && text[j] !== c && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
-      out += text.slice(i, j + 1); i = j;
-    } else if (c === '/' && next === '/') {
-      let j = i; while (j < text.length && text[j] !== '\n') j++;
-      out += ' '.repeat(j - i); i = j - 1;
-    } else if (c === '/' && next === '*') {
-      const end = text.indexOf('*/', i + 2);
-      const stop = end < 0 ? text.length : end + 2;
-      out += text.slice(i, stop).replace(/[^\r\n]/g, ' '); i = stop - 1;
-    } else out += c;
+  let out = '', from = 0;
+  const markers = /["']|\/\/|\/\*/g;
+  for (let match = markers.exec(text); match; match = markers.exec(text)) {
+    const at = match.index;
+    if (match[0].length === 1) {
+      markers.lastIndex = afterLiteral(text, at);
+      continue;
+    }
+    out += text.slice(from, at);
+    if (match[0] === '//') {
+      while (markers.lastIndex < text.length && text[markers.lastIndex] !== '\n' && text[markers.lastIndex] !== '\r') markers.lastIndex++;
+      out += ' '.repeat(markers.lastIndex - at);
+    } else {
+      const end = text.indexOf('*/', at + 2);
+      markers.lastIndex = end < 0 ? text.length : end + 2;
+      out += text.slice(at, markers.lastIndex).replace(/[^\r\n]+/g, (line) => ' '.repeat(line.length));
+    }
+    from = markers.lastIndex;
   }
-  return out;
+  return from ? out + text.slice(from) : text;
 }
 
-/** Index of the bracket closing the one at `open`, skipping string literals. -1 when unbalanced. */
+/** Index of the closing parenthesis, skipping string literals. -1 when unbalanced. */
 function closing(text: string, open: number): number {
-  const pair: Record<string, string> = { '(': ')', '{': '}' };
-  const start = text[open], end = pair[start];
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
+  let depth = 1;
+  for (let i = open + 1; i < text.length; i++) {
     const c = text[i];
-    if (c === '"' || c === "'") { i++; while (i < text.length && text[i] !== c && text[i] !== '\n') i += text[i] === '\\' ? 2 : 1; continue; }
-    if (c === start) depth++;
-    else if (c === end && --depth === 0) return i;
+    if (c === '"' || c === "'") i = afterLiteral(text, i) - 1;
+    else if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) return i;
   }
   return -1;
 }
 
 /** Splits `a, b = c, {d, e}` at top-level commas. */
-function splitTop(text: string): string[] {
-  const parts: string[] = [];
-  let depth = 0, current = '', quote = '';
+function* splitTop(text: string): IterableIterator<string> {
+  let depth = 0, start = 0;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (quote) { current += c; if (c === '\\') current += text[++i] ?? ''; else if (c === quote) quote = ''; continue; }
-    if (c === '"' || c === "'") { quote = c; current += c; continue; }
-    if ('({['.includes(c)) depth++;
+    if (c === '"' || c === "'") i = afterLiteral(text, i) - 1;
+    else if ('({['.includes(c)) depth++;
     else if (')}]'.includes(c)) depth--;
-    if (c === ',' && depth === 0) { parts.push(current.trim()); current = ''; } else current += c;
+    else if (c === ',' && depth === 0) {
+      yield text.slice(start, i).trim();
+      start = i + 1;
+    }
   }
-  if (current.trim()) parts.push(current.trim());
-  return parts;
+  const tail = text.slice(start).trim();
+  if (tail) yield tail;
 }
 
 function pathValues(expression: string): string[] {
-  const inner = expression.trim().replace(/^\{([\s\S]*)\}$/, '$1');
-  const values = splitTop(inner).map((part) => {
+  const trimmed = expression.trim();
+  const inner = trimmed.startsWith('{') && trimmed.endsWith('}') ? trimmed.slice(1, -1) : trimmed;
+  const values: string[] = [];
+  let hasValue = false;
+  for (const part of splitTop(inner)) {
+    hasValue = true;
+    if (part.length > MAX_COMPONENT_LENGTH) continue;
     const literal = part.match(/^"((?:[^"\\]|\\.)*)"$/);
-    return literal ? literal[1] : `{${part.replace(/\s+/g, '')}}`;
-  });
-  return values.length ? values : [''];
+    values.push(literal ? literal[1] : `{${part.replace(/\s+/g, '')}}`);
+    if (values.length === MAX_ENDPOINTS) break;
+  }
+  return hasValue ? values : [''];
 }
 
 function methodValues(expression: string): string[] {
-  return [...expression.matchAll(/\b([A-Z]{3,7})\b/g)].map((match) => match[1]).filter((name) => HTTP.includes(name) || ['HEAD', 'OPTIONS', 'TRACE'].includes(name));
+  const methods: string[] = [];
+  for (const match of expression.matchAll(/\b([A-Z]{3,7})\b/g)) {
+    if (Object.hasOwn(HTTP, match[1])) methods.push(match[1]);
+    if (methods.length === MAX_ENDPOINTS) break;
+  }
+  return methods;
 }
 
 /** `value`/`path` and `method` out of an annotation's argument list (`("/x")`, `(path = {...}, method = ...)`). */
 function annotationArguments(args: string): { paths: string[]; methods: string[] } {
   let paths: string[] | undefined;
   let methods: string[] = [];
-  for (const [index, part] of splitTop(args).entries()) {
+  let first = true;
+  for (const part of splitTop(args)) {
     const named = part.match(/^(\w+)\s*=\s*([\s\S]*)$/);
     if (named) {
       if (named[1] === 'value' || named[1] === 'path') paths = pathValues(named[2]);
       else if (named[1] === 'method') methods = methodValues(named[2]);
-    } else if (index === 0) paths = pathValues(part);
+    } else if (first) paths = pathValues(part);
+    first = false;
   }
   return { paths: paths ?? [''], methods };
 }
@@ -94,88 +118,118 @@ export function joinPaths(base: string, path: string): string {
   return joined.length > 1 ? joined.replace(/\/$/, '') : joined;
 }
 
-type Annotation = { kind: string; start: number; end: number; paths: string[]; methods: string[] };
+type Declaration = { start: number } & (
+  | { kind: 'class'; name: string; bodyStart: number }
+  | { kind: 'method'; name: string; nameAt: number }
+  | { kind: 'other' }
+);
 
-function annotationAt(masked: string, at: number): Annotation | undefined {
-  MAPPING.lastIndex = at;
-  const match = MAPPING.exec(masked);
-  if (!match || match.index !== at) return undefined;
-  let end = at + match[0].length;
-  let args = '';
-  let probe = end; while (/\s/.test(masked[probe] ?? '')) probe++;
-  if (masked[probe] === '(') {
-    const close = closing(masked, probe);
-    if (close < 0) return undefined;
-    args = masked.slice(probe + 1, close); end = close + 1;
-  }
-  const parsed = annotationArguments(args);
-  const kind = match[1].toUpperCase();
-  return { kind, start: at, end, paths: parsed.paths, methods: kind === 'REQUEST' ? parsed.methods : [kind] };
-}
-
-type Declaration = { type: 'class' | 'method'; name: string; nameAt: number; bodyStart: number; bodyEnd: number };
-
-/** What the annotation at `after` decorates: skips further annotations, then reads the class or method header. */
-function declarationAfter(masked: string, after: number): Declaration | undefined {
+/** Skip other annotations before looking for the class or method they decorate. */
+function declarationAfter(masked: string, after: number): Declaration {
   let i = after;
   for (;;) {
     while (/\s/.test(masked[i] ?? '')) i++;
     if (masked[i] !== '@') break;
     i++; while (/[\w.]/.test(masked[i] ?? '')) i++;
     let probe = i; while (/\s/.test(masked[probe] ?? '')) probe++;
-    if (masked[probe] === '(') { const close = closing(masked, probe); if (close < 0) return undefined; i = close + 1; }
+    if (masked[probe] === '(') {
+      const close = closing(masked, probe);
+      if (close < 0) return { start: masked.length, kind: 'other' };
+      i = close + 1;
+    }
   }
-  const stop = masked.slice(i).search(/[{;]/);
-  if (stop < 0) return undefined;
-  const header = masked.slice(i, i + stop);
-  const typeMatch = header.match(/\b(?:class|interface|record|enum)\s+([A-Za-z_$][\w$]*)/);
-  const bodyStart = i + stop;
-  if (typeMatch && masked[bodyStart] === '{') {
-    const nameAt = i + (typeMatch.index ?? 0) + typeMatch[0].length - typeMatch[1].length;
-    return { type: 'class', name: typeMatch[1], nameAt, bodyStart, bodyEnd: closing(masked, bodyStart) };
-  }
+  const boundary = /[{;]/g;
+  boundary.lastIndex = i;
+  const body = boundary.exec(masked);
+  if (!body) return { start: masked.length, kind: 'other' };
+  const header = masked.slice(i, body.index);
   const call = header.indexOf('(');
-  if (call < 0) return undefined;
-  const name = header.slice(0, call).match(/([A-Za-z_$][\w$]*)\s*$/);
-  if (!name) return undefined;
-  return { type: 'method', name: name[1], nameAt: i + (name.index ?? 0), bodyStart, bodyEnd: bodyStart };
+  const typeMatch = (call < 0 ? header : header.slice(0, call)).match(/\b(?:class|interface|record|enum)\s+([A-Za-z_$][\w$]*)/);
+  if (typeMatch && body[0] === '{') return { start: i, kind: 'class', name: typeMatch[1], bodyStart: body.index };
+  if (call < 0) return { start: i, kind: 'other' };
+  let end = i + call;
+  while (end > i && /\s/.test(masked[end - 1])) end--;
+  let start = end;
+  while (start > i && /[\w$]/.test(masked[start - 1])) start--;
+  return /[A-Za-z_$]/.test(masked[start] ?? '') && start < end
+    ? { start: i, kind: 'method', name: masked.slice(start, end), nameAt: start }
+    : { start: i, kind: 'other' };
+}
+
+type ClassMapping = { name: string; paths: string[] };
+
+// Substring views can otherwise keep the entire Java source alive in the endpoint cache.
+function detached(text: string): string {
+  return Buffer.from(text, 'utf16le').toString('utf16le');
 }
 
 export function parseEndpoints(text: string): Endpoint[] {
   const masked = maskComments(text);
-  const lineStarts = [0];
-  for (let i = 0; i < masked.length; i++) if (masked[i] === '\n') lineStarts.push(i + 1);
-  const where = (offset: number) => {
-    let low = 0, high = lineStarts.length - 1;
-    while (low < high) { const mid = (low + high + 1) >> 1; if (lineStarts[mid] <= offset) low = mid; else high = mid - 1; }
-    return { line: low, character: offset - lineStarts[low] };
-  };
-  const classes: { name: string; start: number; end: number; paths: string[] }[] = [];
-  const methods: { annotation: Annotation; declaration: Declaration }[] = [];
-  MAPPING.lastIndex = 0;
-  for (let match = MAPPING.exec(masked); match; match = MAPPING.exec(masked)) {
-    const annotation = annotationAt(masked, match.index);
-    if (!annotation) continue;
-    const declaration = declarationAfter(masked, annotation.end);
-    if (!declaration) continue;
-    if (declaration.type === 'class') classes.push({ name: declaration.name, start: declaration.bodyStart, end: declaration.bodyEnd < 0 ? masked.length : declaration.bodyEnd, paths: annotation.paths });
-    else methods.push({ annotation, declaration });
-    MAPPING.lastIndex = annotation.end;
-  }
   const found: Endpoint[] = [];
-  for (const { annotation, declaration } of methods) {
-    const owner = classes.filter((item) => item.start < declaration.nameAt && declaration.nameAt < item.end).sort((a, b) => b.start - a.start)[0];
-    const className = owner?.name ?? enclosingClass(masked, declaration.nameAt);
-    const { line, character } = where(declaration.nameAt);
-    for (const base of owner?.paths ?? ['']) for (const path of annotation.paths) {
-      for (const method of annotation.methods.length ? annotation.methods : ['ANY']) found.push({ method, path: joinPaths(base, path), className, methodName: declaration.name, line, character });
+  const scopes: { depth: number; mapping: ClassMapping }[] = [];
+  let depth = 0;
+  let lastDeclaration: Declaration | undefined;
+  let pendingClass: ClassMapping | undefined;
+  let lastClass = '';
+  let line = 0, lineStart = 0, nextLine = masked.indexOf('\n');
+  let remainingText = MAX_ENDPOINT_TEXT;
+  const tokens = /@(Get|Post|Put|Delete|Patch|Request)Mapping\b|\b(?:class|interface|record)\s+([A-Za-z_$][\w$]*)|[{}"']/g;
+
+  scan: for (let match = tokens.exec(masked); match; match = tokens.exec(masked)) {
+    const token = match[0];
+    if (match[2]) {
+      lastClass = match[2];
+    } else if (token === '{') {
+      depth++;
+      if (lastDeclaration?.kind === 'class' && lastDeclaration.bodyStart === match.index && pendingClass) scopes.push({ depth, mapping: pendingClass });
+    } else if (token === '}') {
+      if (scopes.at(-1)?.depth === depth) scopes.pop();
+      depth--;
+    } else if (!match[1]) {
+      tokens.lastIndex = afterLiteral(masked, match.index);
+    } else {
+      let end = tokens.lastIndex;
+      let probe = end; while (/\s/.test(masked[probe] ?? '')) probe++;
+      let args = '';
+      if (masked[probe] === '(') {
+        const close = closing(masked, probe);
+        if (close < 0) break;
+        args = masked.slice(probe + 1, close);
+        end = close + 1;
+      }
+      tokens.lastIndex = end;
+      if (!lastDeclaration || lastDeclaration.start < end) {
+        lastDeclaration = declarationAfter(masked, end);
+        pendingClass = undefined;
+      }
+      if (lastDeclaration.kind === 'other' || lastDeclaration.name.length > MAX_COMPONENT_LENGTH) continue;
+      if (lastDeclaration.kind === 'class') {
+        pendingClass ??= { name: lastDeclaration.name, paths: annotationArguments(args).paths };
+        continue;
+      }
+      const { name, nameAt } = lastDeclaration;
+      const owner = scopes.at(-1)?.mapping;
+      const className = owner?.name ?? lastClass;
+      if (className.length > MAX_COMPONENT_LENGTH) continue;
+      while (nextLine !== -1 && nextLine < nameAt) {
+        line++;
+        lineStart = nextLine + 1;
+        nextLine = masked.indexOf('\n', lineStart);
+      }
+
+      const { paths, methods } = annotationArguments(args);
+      const verbs = match[1] === 'Request' ? (methods.length ? methods : ['ANY']) : [match[1].toUpperCase()];
+      const methodName = detached(name), detachedClass = detached(className);
+      for (const base of owner?.paths ?? ['']) for (const route of paths) {
+        const joined = detached(joinPaths(base, route));
+        for (const method of verbs) {
+          // The product of prefix aliases, paths and verbs need not be proportional to the source size.
+          remainingText -= method.length + joined.length + className.length + name.length;
+          if (found.length === MAX_ENDPOINTS || remainingText < 0) break scan;
+          found.push({ method, path: joined, className: detachedClass, methodName, line, character: nameAt - lineStart });
+        }
+      }
     }
   }
   return found.sort((a, b) => a.line - b.line || a.method.localeCompare(b.method));
-}
-
-function enclosingClass(masked: string, at: number): string {
-  let name = '';
-  for (const match of masked.slice(0, at).matchAll(/\b(?:class|interface|record)\s+([A-Za-z_$][\w$]*)/g)) name = match[1];
-  return name;
 }
