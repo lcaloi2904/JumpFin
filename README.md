@@ -11,6 +11,7 @@ IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementatio
 - Windows support (the original only worked on macOS/Linux).
 - Library and JDK classes open as real read-only tabs, written under `<workspace>/.orcaj/sources` (excluded from Git through `.git/info/exclude`).
 - Ctrl/Cmd hover underlines resolvable symbols, a loading bar in the footer, and a palette that follows Orca's theme.
+- In **OrcaJ Hover Dev**, pausing over a TypeScript, JavaScript or Vue symbol shows its signature and documentation. Choose this editor in the view switcher; it does not replace the default. `Esc` closes the tooltip and Ctrl/Cmd+Click still goes to the definition.
 - Speed: a shared Java server that survives Orca stopping the plugin (reconnects in milliseconds) and new editor tabs in about half a second.
 - Pinned SHA-256 for every runtime download, a filtered environment for child processes, hardened Git calls, and validated settings.
 
@@ -22,6 +23,7 @@ Find **OrcaJ** in Orca's plugin directory, or run `orca plugin install juansarna
 
 - **It runs with your user account** (`trusted-worker`), like any Orca plugin with its own process.
 - **Opening a project runs its build tooling.** The Java server imports Maven/Gradle projects (which can execute their build scripts) and the Vue/TypeScript server loads `tsconfig` plugins. Only open projects you trust.
+- **Vue, TypeScript and JavaScript analysis on Orca's Bun worker** requires Node.js on the Orca application's `PATH`. If you install Node.js while Orca is open, restart Orca so it picks up the updated `PATH`. Java analysis does not use Node.js.
 - **Downloads on first use**, each checked against a hash pinned in the plugin: Eclipse JDT LS 1.63.0 (download.eclipse.org), Eclipse Temurin JDK 25 when no Java 25+ is installed (github.com/adoptium), Lombok 1.18.42 (repo.maven.apache.org), and the Vue/TypeScript server packages (registry.npmjs.org, SHA-512 from `package-lock.json`). Everything goes to `~/.cache/orca-java-navigation`.
 - **A Java process stays running in the background** (about 1 GB of memory) so reopening files is instant. It stops by itself after 8 hours without use, at most 3 projects keep one, and *Reconnect language service* in the editor's `···` menu restarts it.
 - No telemetry: nothing about your code is sent anywhere.

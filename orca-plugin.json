@@ -1,9 +1,9 @@
 {
   "manifestVersion": 2,
-  "id": "orcaj",
-  "name": "OrcaJ",
+  "id": "orcaj-hover-dev",
+  "name": "OrcaJ Hover Dev",
   "version": "0.5.1",
-  "description": "IntelliJ-style code navigation: Ctrl+Click to definition, implementations, usages, file search and back/forward for Java (Spring, Maven/Gradle, Lombok), TypeScript and Vue. Library sources open as read-only tabs, plus a side-by-side Git commit reader.",
+  "description": "Development build of OrcaJ with TypeScript and Vue signatures and documentation on hover. Code navigation and previews still work as in OrcaJ.",
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
@@ -57,7 +57,7 @@
     "customEditors": [
       {
         "id": "code-navigation",
-        "title": "OrcaJ",
+        "title": "OrcaJ Hover Dev",
         "extensions": [
           ".java",
           ".vue",
@@ -71,17 +71,17 @@
           ".cjs"
         ],
         "entry": "dist/editor.html",
-        "priority": "default",
+        "priority": "option",
         "frame": "isolated"
       },
       {
         "id": "commit-review",
-        "title": "OrcaJ Commit Review",
+        "title": "OrcaJ Hover Dev Commit Review",
         "extensions": [
           ".jumplens-review"
         ],
         "entry": "dist/review.html",
-        "priority": "default",
+        "priority": "option",
         "frame": "isolated"
       }
     ],
@@ -135,7 +135,7 @@
     "newFiles": [
       {
         "id": "commit-review",
-        "title": "OrcaJ Commit Review",
+        "title": "OrcaJ Hover Dev Commit Review",
         "extension": ".jumplens-review",
         "template": "dist/review-template.json"
       }

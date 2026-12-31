@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync, statSync, watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createRequire as createRuntimeRequire } from 'node:module';
@@ -8,9 +8,22 @@ import { lspLanguage } from './languages';
 import { webRuntimeModules } from './web-runtime';
 import { childEnv } from './runtime';
 import type { NavigationServer } from './navigation-server';
-import { normalizeLocations, type NavigationKind, type Position, type Progress, type Target } from './types';
+import { normalizeLocations, type HoverResult, type NavigationKind, type Position, type Progress, type Target } from './types';
 import { uniqueTargets } from './candidates';
 import { vueOptionsNavigation } from './vue-options';
+
+function languageServerExecutable(): string {
+  // Orca's compiled Bun worker is an application binary, not a script runner.
+  if (!('bun' in process.versions)) return process.execPath;
+
+  const executable = process.platform === 'win32' ? 'node.exe' : 'node';
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!path.isAbsolute(dir)) continue;
+    const candidate = path.join(dir, executable);
+    if (statSync(candidate, { throwIfNoEntry: false })?.isFile()) return candidate;
+  }
+  throw new Error('The Vue / TypeScript analysis service needs Node.js on the Orca application PATH.');
+}
 
 /** Vue's standalone service handles both SFC virtual documents and JS/TS projects. */
 export class WebLanguageServer implements NavigationServer {
@@ -28,10 +41,11 @@ export class WebLanguageServer implements NavigationServer {
   constructor(readonly root: string, private progress: Progress, private log: Progress = () => {}) {}
 
   private async launch(): Promise<void> {
+    const executable = languageServerExecutable();
     const modules = await webRuntimeModules(this.progress);
     this.runtimeModules = modules;
     this.progress('Starting the Vue / TypeScript analysis service…');
-    const child = spawn(process.execPath, [path.join(modules, '@vue/language-server/bin/vue-language-server.js'), '--stdio'], { cwd: this.root, env: { ...childEnv(), ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}) }, stdio: 'pipe' });
+    const child = spawn(executable, [path.join(modules, '@vue/language-server/bin/vue-language-server.js'), '--stdio'], { cwd: this.root, env: { ...childEnv(), ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}) }, stdio: 'pipe' });
     this.child = child;
     child.stderr.on('data', (chunk) => { this.stderr = (this.stderr + String(chunk)).slice(-4000); });
     const connection = createMessageConnection(new StreamMessageReader(child.stdout), new StreamMessageWriter(child.stdin));
@@ -58,7 +72,7 @@ export class WebLanguageServer implements NavigationServer {
         workspaceFolders: [{ uri: pathToFileURL(this.root).href, name: path.basename(this.root) }],
         capabilities: {
           workspace: { configuration: true, workspaceFolders: true },
-          textDocument: { synchronization: {}, definition: { linkSupport: true }, typeDefinition: { linkSupport: true }, implementation: { linkSupport: true }, references: {} },
+          textDocument: { synchronization: {}, hover: { contentFormat: ['markdown', 'plaintext'] }, definition: { linkSupport: true }, typeDefinition: { linkSupport: true }, implementation: { linkSupport: true }, references: {} },
           general: { positionEncodings: ['utf-16'] }
         },
         initializationOptions: { typescript: { tsdk: path.join(modules, 'typescript/lib') }, vue: { hybridMode: false } }
@@ -113,6 +127,14 @@ export class WebLanguageServer implements NavigationServer {
     }
     return targets;
   }
+
+  async hover(uri: string, text: string, position: Position, signal?: AbortSignal): Promise<HoverResult | null> {
+    if (!this.analysisReady || signal?.aborted) return null;
+    await this.sync(uri, text);
+    if (signal?.aborted) return null;
+    return this.request<HoverResult | null>('textDocument/hover', { textDocument: { uri }, position }, signal);
+  }
+
   async virtualText(): Promise<string> { throw new Error('This language service only offers a preview of on-disk source code'); }
   async close(uri: string): Promise<void> {
     if (this.documents.delete(uri) && !this.stopped) await this.connection?.sendNotification('textDocument/didClose', { textDocument: { uri } });
