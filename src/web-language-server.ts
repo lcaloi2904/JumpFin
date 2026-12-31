@@ -8,9 +8,16 @@ import { lspLanguage } from './languages';
 import { webRuntimeModules } from './web-runtime';
 import { childEnv } from './runtime';
 import type { NavigationServer } from './navigation-server';
-import { normalizeLocations, type HoverResult, type NavigationKind, type Position, type Progress, type Target } from './types';
+import { normalizeLocations, type CompletionQuery, type CompletionSuggestion, type HoverResult, type NavigationKind, type Position, type Progress, type Range, type Target } from './types';
 import { uniqueTargets } from './candidates';
 import { vueOptionsNavigation } from './vue-options';
+
+type CompletionProvider = { triggerCharacters?: string[] };
+type CompletionItem = Omit<CompletionSuggestion, 'range' | 'insertText'> & {
+  insertText?: string;
+  insertTextFormat?: number;
+  textEdit?: { newText: string } & ({ range: Range } | { insert: Range; replace: Range });
+};
 
 function languageServerExecutable(): string {
   // Orca's compiled Bun worker is an application binary, not a script runner.
@@ -32,6 +39,7 @@ export class WebLanguageServer implements NavigationServer {
   private ready?: Promise<void>;
   private stopped = false;
   private launched = false;
+  private completionProvider?: CompletionProvider;
   private documents = new Map<string, { text: string; version: number }>();
   private queue = Promise.resolve();
   private watcher?: FSWatcher;
@@ -54,7 +62,7 @@ export class WebLanguageServer implements NavigationServer {
     child.on('exit', (code) => { this.log(`The Vue / TS service exited: ${code ?? 'signal'} ${this.stderr}`); this.stopped = true; connection.dispose(); });
     connection.onError((error) => this.log(String(error)));
     connection.onRequest('workspace/configuration', (params: { items: { section?: string }[] }) => params.items.map(({ section }) => {
-      if (section === 'typescript' || section === 'javascript') return { preferences: {}, implicitProjectConfig: { checkJs: true, allowJs: true } };
+      if (section === 'typescript' || section === 'javascript') return { suggest: { autoImports: false }, implicitProjectConfig: { checkJs: true, allowJs: true } };
       return null;
     }));
     connection.onRequest('client/registerCapability', () => null);
@@ -65,18 +73,20 @@ export class WebLanguageServer implements NavigationServer {
     connection.listen();
     const timeout = AbortSignal.timeout(60_000);
     try {
-      await this.request('initialize', {
+      const initialized = await this.request<{ capabilities: { completionProvider?: CompletionProvider } }>('initialize', {
         processId: process.pid,
         clientInfo: { name: 'OrcaJ', version: '0.5.1' },
         rootUri: pathToFileURL(this.root).href,
         workspaceFolders: [{ uri: pathToFileURL(this.root).href, name: path.basename(this.root) }],
         capabilities: {
           workspace: { configuration: true, workspaceFolders: true },
-          textDocument: { synchronization: {}, hover: { contentFormat: ['markdown', 'plaintext'] }, definition: { linkSupport: true }, typeDefinition: { linkSupport: true }, implementation: { linkSupport: true }, references: {} },
+          textDocument: { synchronization: {}, hover: { contentFormat: ['markdown', 'plaintext'] }, definition: { linkSupport: true }, typeDefinition: { linkSupport: true }, implementation: { linkSupport: true }, references: {},
+            completion: { contextSupport: true, completionItem: { snippetSupport: false, insertReplaceSupport: true } } },
           general: { positionEncodings: ['utf-16'] }
         },
         initializationOptions: { typescript: { tsdk: path.join(modules, 'typescript/lib') }, vue: { hybridMode: false } }
       }, timeout);
+      this.completionProvider = initialized.capabilities.completionProvider;
       await connection.sendNotification('initialized', {});
       try {
         this.watcher = watch(this.root, { recursive: true }, (_event, filename) => {
@@ -133,6 +143,23 @@ export class WebLanguageServer implements NavigationServer {
     await this.sync(uri, text);
     if (signal?.aborted) return null;
     return this.request<HoverResult | null>('textDocument/hover', { textDocument: { uri }, position }, signal);
+  }
+
+  async complete(uri: string, text: string, { position, triggerCharacter }: CompletionQuery, signal?: AbortSignal): Promise<CompletionSuggestion[]> {
+    if (!this.analysisReady || !this.completionProvider || signal?.aborted) return [];
+    await this.sync(uri, text);
+    if (signal?.aborted) return [];
+    const context = triggerCharacter && this.completionProvider.triggerCharacters?.includes(triggerCharacter)
+      ? { triggerKind: 2, triggerCharacter } : { triggerKind: 1 };
+    const result = await this.request<CompletionItem[] | { items: CompletionItem[] } | null>('textDocument/completion', { textDocument: { uri }, position, context }, signal);
+    if (signal?.aborted || !result) return [];
+    const suggestions: CompletionSuggestion[] = [];
+    for (const { label, detail, filterText, kind, insertText, insertTextFormat, textEdit, additionalTextEdits } of Array.isArray(result) ? result : result.items) {
+      if (insertTextFormat === 2) continue;
+      suggestions.push({ label, detail, filterText, kind, insertText: textEdit?.newText ?? insertText ?? label,
+        range: textEdit && ('range' in textEdit ? textEdit.range : textEdit.replace), additionalTextEdits });
+    }
+    return suggestions;
   }
 
   async virtualText(): Promise<string> { throw new Error('This language service only offers a preview of on-disk source code'); }

@@ -234,12 +234,12 @@ var TextLeaf = class _TextLeaf extends Text {
   get children() {
     return null;
   }
-  lineInner(target, isLine, line, offset) {
+  lineInner(target, isLine, line, offset2) {
     for (let i = 0; ; i++) {
-      let string2 = this.text[i], end = offset + string2.length;
+      let string2 = this.text[i], end = offset2 + string2.length;
       if ((isLine ? line : end) >= target)
-        return new Line(offset, end, line, string2);
-      offset = end + 1;
+        return new Line(offset2, end, line, string2);
+      offset2 = end + 1;
       line++;
     }
   }
@@ -313,12 +313,12 @@ var TextNode = class _TextNode extends Text {
     for (let child of children)
       this.lines += child.lines;
   }
-  lineInner(target, isLine, line, offset) {
+  lineInner(target, isLine, line, offset2) {
     for (let i = 0; ; i++) {
-      let child = this.children[i], end = offset + child.length, endLine = line + child.lines - 1;
+      let child = this.children[i], end = offset2 + child.length, endLine = line + child.lines - 1;
       if ((isLine ? endLine : end) >= target)
-        return child.lineInner(target, isLine, line, offset);
-      offset = end + 1;
+        return child.lineInner(target, isLine, line, offset2);
+      offset2 = end + 1;
       line = endLine + 1;
     }
   }
@@ -475,9 +475,9 @@ var RawTextCursor = class {
     this.done = this.lineBreak = false;
     for (; ; ) {
       let last2 = this.nodes.length - 1;
-      let top2 = this.nodes[last2], offsetValue = this.offsets[last2], offset = offsetValue >> 1;
+      let top2 = this.nodes[last2], offsetValue = this.offsets[last2], offset2 = offsetValue >> 1;
       let size = top2 instanceof TextLeaf ? top2.text.length : top2.children.length;
-      if (offset == (dir > 0 ? size : 0)) {
+      if (offset2 == (dir > 0 ? size : 0)) {
         if (last2 == 0) {
           this.done = true;
           this.value = "";
@@ -496,7 +496,7 @@ var RawTextCursor = class {
         }
         skip--;
       } else if (top2 instanceof TextLeaf) {
-        let next = top2.text[offset + (dir < 0 ? -1 : 0)];
+        let next = top2.text[offset2 + (dir < 0 ? -1 : 0)];
         this.offsets[last2] += dir;
         if (next.length > Math.max(0, skip)) {
           this.value = skip == 0 ? next : dir > 0 ? next.slice(skip) : next.slice(0, next.length - skip);
@@ -504,7 +504,7 @@ var RawTextCursor = class {
         }
         skip -= next.length;
       } else {
-        let next = top2.children[offset + (dir < 0 ? -1 : 0)];
+        let next = top2.children[offset2 + (dir < 0 ? -1 : 0)];
         if (skip > next.length) {
           skip -= next.length;
           this.offsets[last2] += dir;
@@ -2714,15 +2714,15 @@ var Chunk = class _Chunk {
         lo = mid + 1;
     }
   }
-  between(offset, from, to, f) {
+  between(offset2, from, to, f) {
     for (let i = this.findIndex(from, -1e9, true), e = this.findIndex(to, 1e9, false, i); i < e; i++)
-      if (f(this.from[i] + offset, this.to[i] + offset, this.value[i]) === false)
+      if (f(this.from[i] + offset2, this.to[i] + offset2, this.value[i]) === false)
         return false;
   }
-  map(offset, changes, basePos, baseSide, spill) {
+  map(offset2, changes, basePos, baseSide, spill) {
     let value = [], from = [], to = [], newPos = -1, maxPoint = -1;
     iter: for (let i = 0; i < this.value.length; i++) {
-      let val = this.value[i], curFrom = this.from[i] + offset, curTo = this.to[i] + offset, newFrom, newTo;
+      let val = this.value[i], curFrom = this.from[i] + offset2, curTo = this.to[i] + offset2, newFrom, newTo;
       if (curFrom == curTo) {
         let mapped = changes.mapPos(curFrom, val.startSide, val.mapMode);
         if (mapped == null)
@@ -4435,25 +4435,25 @@ function getRoot(node2) {
   return null;
 }
 function atElementStart(doc3, selection2) {
-  let node2 = selection2.focusNode, offset = selection2.focusOffset;
-  if (!node2 || selection2.anchorNode != node2 || selection2.anchorOffset != offset)
+  let node2 = selection2.focusNode, offset2 = selection2.focusOffset;
+  if (!node2 || selection2.anchorNode != node2 || selection2.anchorOffset != offset2)
     return false;
-  offset = Math.min(offset, maxOffset(node2));
+  offset2 = Math.min(offset2, maxOffset(node2));
   for (; ; ) {
-    if (offset) {
+    if (offset2) {
       if (!isElt(node2))
         return false;
-      let prev = node2.childNodes[offset - 1];
+      let prev = node2.childNodes[offset2 - 1];
       if (prev.contentEditable == "false")
-        offset--;
+        offset2--;
       else {
         node2 = prev;
-        offset = maxOffset(node2);
+        offset2 = maxOffset(node2);
       }
     } else if (node2 == doc3) {
       return true;
     } else {
-      offset = domIndex(node2);
+      offset2 = domIndex(node2);
       node2 = node2.parentNode;
     }
   }
@@ -4464,16 +4464,16 @@ function isScrolledToBottom(elt) {
   return elt.scrollTop > Math.max(1, elt.scrollHeight - elt.clientHeight - 4);
 }
 function textNodeBefore(startNode, startOffset) {
-  for (let node2 = startNode, offset = startOffset; ; ) {
-    if (isText(node2) && offset > 0) {
-      return { node: node2, offset };
-    } else if (isElt(node2) && offset > 0) {
+  for (let node2 = startNode, offset2 = startOffset; ; ) {
+    if (isText(node2) && offset2 > 0) {
+      return { node: node2, offset: offset2 };
+    } else if (isElt(node2) && offset2 > 0) {
       if (node2.contentEditable == "false")
         return null;
-      node2 = node2.childNodes[offset - 1];
-      offset = maxOffset(node2);
+      node2 = node2.childNodes[offset2 - 1];
+      offset2 = maxOffset(node2);
     } else if (node2.parentNode && !isBlockElement(node2)) {
-      offset = domIndex(node2);
+      offset2 = domIndex(node2);
       node2 = node2.parentNode;
     } else {
       return null;
@@ -4481,16 +4481,16 @@ function textNodeBefore(startNode, startOffset) {
   }
 }
 function textNodeAfter(startNode, startOffset) {
-  for (let node2 = startNode, offset = startOffset; ; ) {
-    if (isText(node2) && offset < node2.nodeValue.length) {
-      return { node: node2, offset };
-    } else if (isElt(node2) && offset < node2.childNodes.length) {
+  for (let node2 = startNode, offset2 = startOffset; ; ) {
+    if (isText(node2) && offset2 < node2.nodeValue.length) {
+      return { node: node2, offset: offset2 };
+    } else if (isElt(node2) && offset2 < node2.childNodes.length) {
       if (node2.contentEditable == "false")
         return null;
-      node2 = node2.childNodes[offset];
-      offset = 0;
+      node2 = node2.childNodes[offset2];
+      offset2 = 0;
     } else if (node2.parentNode && !isBlockElement(node2)) {
-      offset = domIndex(node2) + 1;
+      offset2 = domIndex(node2) + 1;
       node2 = node2.parentNode;
     } else {
       return null;
@@ -4498,9 +4498,9 @@ function textNodeAfter(startNode, startOffset) {
   }
 }
 var DOMPos = class _DOMPos {
-  constructor(node2, offset, precise = true) {
+  constructor(node2, offset2, precise = true) {
     this.node = node2;
-    this.offset = offset;
+    this.offset = offset2;
     this.precise = precise;
   }
   static before(dom, precise) {
@@ -5561,11 +5561,11 @@ var LineTile = class _LineTile extends CompositeTile {
   domIn(pos, side) {
     let found = this.resolveInline(pos, side);
     if (found) {
-      let { tile, offset } = found;
+      let { tile, offset: offset2 } = found;
       if (this.dom.contains(tile.dom)) {
         if (tile.isText())
-          return new DOMPos(tile.dom, Math.min(tile.dom.nodeValue.length, offset));
-        return tile.domPosFor(offset, tile.flags & 16 ? 1 : tile.flags & 32 ? -1 : side);
+          return new DOMPos(tile.dom, Math.min(tile.dom.nodeValue.length, offset2));
+        return tile.domPosFor(offset2, tile.flags & 16 ? 1 : tile.flags & 32 ? -1 : side);
       }
       let parent = found.tile.parent, saw = false;
       for (let ch of parent.children) {
@@ -6678,7 +6678,7 @@ var DocView = class {
     if (view2.docView.posFromDOM(newRange.anchorNode, newRange.anchorOffset) != cursor.from)
       sel.collapse(anchorNode, anchorOffset);
   }
-  posFromDOM(node2, offset) {
+  posFromDOM(node2, offset2) {
     let tile = this.tile.nearest(node2);
     if (!tile)
       return this.tile.dom.compareDocumentPosition(node2) & 2 ? 0 : this.view.state.doc.length;
@@ -6686,9 +6686,9 @@ var DocView = class {
     if (tile.isComposite()) {
       let after;
       if (node2 == tile.dom) {
-        after = tile.dom.childNodes[offset];
+        after = tile.dom.childNodes[offset2];
       } else {
-        let bias = maxOffset(node2) == 0 ? 0 : offset == 0 ? -1 : 1;
+        let bias = maxOffset(node2) == 0 ? 0 : offset2 == 0 ? -1 : 1;
         for (; ; ) {
           let parent = node2.parentNode;
           if (parent == tile.dom)
@@ -6719,16 +6719,16 @@ var DocView = class {
         pos += child.length + child.breakAfter;
       }
     } else if (tile.isText()) {
-      return node2 == tile.dom ? start2 + offset : start2 + (offset ? tile.length : 0);
+      return node2 == tile.dom ? start2 + offset2 : start2 + (offset2 ? tile.length : 0);
     } else {
       return start2;
     }
   }
   domAtPos(pos, side) {
-    let { tile, offset } = this.tile.resolveBlock(pos, side);
+    let { tile, offset: offset2 } = this.tile.resolveBlock(pos, side);
     if (tile.isWidget())
-      return tile.domPosFor(offset, side);
-    return tile.domIn(offset, side);
+      return tile.domPosFor(offset2, side);
+    return tile.domIn(offset2, side);
   }
   inlineDOMNearPos(pos, side) {
     let before, beforeOff = -1, beforeBad = false;
@@ -6766,39 +6766,39 @@ var DocView = class {
   // Get the coord of the element at the given side of the given
   // position. If rtl is given, flatten it using that text direction.
   coordsAt(pos, side, rtl) {
-    let { tile, offset } = this.tile.resolveBlock(pos, side);
+    let { tile, offset: offset2 } = this.tile.resolveBlock(pos, side);
     if (tile.isWidget()) {
       if (tile.widget instanceof BlockGapWidget)
         return null;
-      return tile.coordsInWidget(offset, side, true);
+      return tile.coordsInWidget(offset2, side, true);
     }
-    return tile.coordsIn(offset, side, rtl);
+    return tile.coordsIn(offset2, side, rtl);
   }
   lineAt(pos, side) {
     let { tile } = this.tile.resolveBlock(pos, side);
     return tile.isLine() ? tile : null;
   }
   coordsForChar(pos) {
-    let { tile, offset } = this.tile.resolveBlock(pos, 1);
+    let { tile, offset: offset2 } = this.tile.resolveBlock(pos, 1);
     if (!tile.isLine())
       return null;
-    function scan(tile2, offset2) {
+    function scan(tile2, offset3) {
       if (tile2.isComposite()) {
         for (let ch of tile2.children) {
-          if (ch.length >= offset2) {
-            let found = scan(ch, offset2);
+          if (ch.length >= offset3) {
+            let found = scan(ch, offset3);
             if (found)
               return found;
           }
-          offset2 -= ch.length;
-          if (offset2 < 0)
+          offset3 -= ch.length;
+          if (offset3 < 0)
             break;
         }
-      } else if (tile2.isText() && offset2 < tile2.length) {
-        let end = findClusterBreak2(tile2.text, offset2);
-        if (end == offset2)
+      } else if (tile2.isText() && offset3 < tile2.length) {
+        let end = findClusterBreak2(tile2.text, offset3);
+        if (end == offset3)
           return null;
-        let rects = textRange(tile2.dom, offset2, end).getClientRects();
+        let rects = textRange(tile2.dom, offset3, end).getClientRects();
         for (let i = 0; i < rects.length; i++) {
           let rect = rects[i];
           if (i == rects.length - 1 || rect.top < rect.bottom && rect.left < rect.right)
@@ -6807,7 +6807,7 @@ var DocView = class {
       }
       return null;
     }
-    return scan(tile, offset);
+    return scan(tile, offset2);
   }
   measureVisibleLineHeights(viewport2) {
     let result = [], { from, to } = viewport2;
@@ -7041,10 +7041,10 @@ function findCompositionRange(view2, changes, headPos) {
   let inv = changes.invertedDesc;
   return { range: new ChangedRange(inv.mapPos(from), inv.mapPos(to), from, to), text: textNode };
 }
-function nextToUneditable(node2, offset) {
+function nextToUneditable(node2, offset2) {
   if (!isElt(node2))
     return 0;
-  return (offset && node2.childNodes[offset - 1].contentEditable == "false" ? 1 : 0) | (offset < node2.childNodes.length && node2.childNodes[offset].contentEditable == "false" ? 2 : 0);
+  return (offset2 && node2.childNodes[offset2 - 1].contentEditable == "false" ? 1 : 0) | (offset2 < node2.childNodes.length && node2.childNodes[offset2].contentEditable == "false" ? 2 : 0);
 }
 var DecorationComparator$1 = class DecorationComparator {
   constructor() {
@@ -7463,29 +7463,29 @@ var InlineCoordsScan = class {
       after: this.x > (closestRect.left + closestRect.right) / 2 == ltr
     };
   }
-  scanText(tile, offset) {
+  scanText(tile, offset2) {
     let positions = [];
     for (let i = 0; i < tile.length; i = findClusterBreak2(tile.text, i))
-      positions.push(offset + i);
-    positions.push(offset + tile.length);
+      positions.push(offset2 + i);
+    positions.push(offset2 + tile.length);
     let scan = this.scan(positions, (i) => {
-      let off = positions[i] - offset, end = positions[i + 1] - offset;
+      let off = positions[i] - offset2, end = positions[i + 1] - offset2;
       return textRange(tile.dom, off, end).getClientRects();
     });
     return scan.after ? new PosAssoc(positions[scan.i + 1], -1) : new PosAssoc(positions[scan.i], 1);
   }
-  scanTile(tile, offset) {
+  scanTile(tile, offset2) {
     if (!tile.length)
-      return new PosAssoc(offset, 1);
+      return new PosAssoc(offset2, 1);
     if (tile.children.length == 1) {
       let child2 = tile.children[0];
       if (child2.isText())
-        return this.scanText(child2, offset);
+        return this.scanText(child2, offset2);
       else if (child2.isComposite())
-        return this.scanTile(child2, offset);
+        return this.scanTile(child2, offset2);
     }
-    let positions = [offset];
-    for (let i = 0, pos2 = offset; i < tile.children.length; i++)
+    let positions = [offset2];
+    for (let i = 0, pos2 = offset2; i < tile.children.length; i++)
       positions.push(pos2 += tile.children[i].length);
     let scan = this.scan(positions, (i) => {
       let child2 = tile.children[i];
@@ -7594,13 +7594,13 @@ var DOMReader = class {
         point.pos = this.text.length + (isAtEnd(node2, point.node, point.offset) ? length : 0);
   }
 };
-function isAtEnd(parent, node2, offset) {
+function isAtEnd(parent, node2, offset2) {
   for (; ; ) {
-    if (!node2 || offset < maxOffset(node2))
+    if (!node2 || offset2 < maxOffset(node2))
       return false;
     if (node2 == parent)
       return true;
-    offset = domIndex(node2) + 1;
+    offset2 = domIndex(node2) + 1;
     node2 = node2.parentNode;
   }
 }
@@ -7624,9 +7624,9 @@ function isEmptyToEnd(node2, end) {
   return true;
 }
 var DOMPoint = class {
-  constructor(node2, offset) {
+  constructor(node2, offset2) {
     this.node = node2;
-    this.offset = offset;
+    this.offset = offset2;
     this.pos = -1;
   }
 };
@@ -7671,10 +7671,10 @@ var DOMChange = class {
     }
   }
 };
-function domBoundsAround(tile, from, to, offset) {
+function domBoundsAround(tile, from, to, offset2) {
   if (tile.isComposite()) {
     let fromI = -1, fromStart = -1, toI = -1, toEnd = -1;
-    for (let i = 0, pos = offset, prevEnd = offset; i < tile.children.length; i++) {
+    for (let i = 0, pos = offset2, prevEnd = offset2; i < tile.children.length; i++) {
       let child = tile.children[i], end = pos + child.length;
       if (pos < from && end > to)
         return domBoundsAround(child, from, to, pos);
@@ -7692,12 +7692,12 @@ function domBoundsAround(tile, from, to, offset) {
     }
     return {
       from: fromStart,
-      to: toEnd < 0 ? offset + tile.length : toEnd,
+      to: toEnd < 0 ? offset2 + tile.length : toEnd,
       startDOM: (fromI ? tile.children[fromI - 1].dom.nextSibling : null) || tile.dom.firstChild,
       endDOM: toI < tile.children.length && toI >= 0 ? tile.children[toI].dom : null
     };
   } else if (tile.isText()) {
-    return { from: offset, to: offset + tile.length, startDOM: tile.dom, endDOM: tile.dom.nextSibling };
+    return { from: offset2, to: offset2 + tile.length, startDOM: tile.dom, endDOM: tile.dom.nextSibling };
   } else {
     return null;
   }
@@ -7812,11 +7812,11 @@ function applyDefaultInsert(view2, change, newSel) {
       } else {
         compositionRange = view2.state.doc.lineAt(sel.head);
       }
-      let offset = sel.to - change.to;
+      let offset2 = sel.to - change.to;
       tr2 = startState.changeByRange((range) => {
         if (range.from == sel.from && range.to == sel.to)
           return { changes, range: mainSel || range.map(changes) };
-        let to = range.to - offset, from = to - replaced.length;
+        let to = range.to - offset2, from = to - replaced.length;
         if (view2.state.sliceDoc(from, to) != replaced || // Unfortunately, there's no way to make multiple
         // changes in the same node work without aborting
         // composition, so cursors in the composition range are
@@ -8939,19 +8939,19 @@ var HeightMapBlock = class extends HeightMap {
     this.deco = deco;
     this.spaceAbove = 0;
   }
-  mainBlock(top2, offset) {
-    return new BlockInfo(offset, this.length, top2 + this.spaceAbove, this.height - this.spaceAbove, this.deco || 0);
+  mainBlock(top2, offset2) {
+    return new BlockInfo(offset2, this.length, top2 + this.spaceAbove, this.height - this.spaceAbove, this.deco || 0);
   }
-  blockAt(height, _oracle, top2, offset) {
-    return this.spaceAbove && height < top2 + this.spaceAbove ? new BlockInfo(offset, 0, top2, this.spaceAbove, SpaceDeco) : this.mainBlock(top2, offset);
+  blockAt(height, _oracle, top2, offset2) {
+    return this.spaceAbove && height < top2 + this.spaceAbove ? new BlockInfo(offset2, 0, top2, this.spaceAbove, SpaceDeco) : this.mainBlock(top2, offset2);
   }
-  lineAt(_value, _type, oracle, top2, offset) {
-    let main = this.mainBlock(top2, offset);
-    return this.spaceAbove ? this.blockAt(0, oracle, top2, offset).join(main) : main;
+  lineAt(_value, _type, oracle, top2, offset2) {
+    let main = this.mainBlock(top2, offset2);
+    return this.spaceAbove ? this.blockAt(0, oracle, top2, offset2).join(main) : main;
   }
-  forEachLine(from, to, oracle, top2, offset, f) {
-    if (from <= offset + this.length && to >= offset)
-      f(this.lineAt(0, QueryType.ByPos, oracle, top2, offset));
+  forEachLine(from, to, oracle, top2, offset2, f) {
+    if (from <= offset2 + this.length && to >= offset2)
+      f(this.lineAt(0, QueryType.ByPos, oracle, top2, offset2));
   }
   setMeasuredHeight(measured) {
     let next = measured.heights[measured.index++];
@@ -8963,8 +8963,8 @@ var HeightMapBlock = class extends HeightMap {
     }
     this.setHeight(next);
   }
-  updateHeight(oracle, offset = 0, _force = false, measured) {
-    if (measured && measured.from <= offset && measured.more)
+  updateHeight(oracle, offset2 = 0, _force = false, measured) {
+    if (measured && measured.from <= offset2 && measured.more)
       this.setMeasuredHeight(measured);
     this.outdated = false;
     return this;
@@ -8981,8 +8981,8 @@ var HeightMapText = class _HeightMapText extends HeightMapBlock {
     this.breaks = 0;
     this.spaceAbove = above;
   }
-  mainBlock(top2, offset) {
-    return new BlockInfo(offset, this.length, top2 + this.spaceAbove, this.height - this.spaceAbove, this.breaks);
+  mainBlock(top2, offset2) {
+    return new BlockInfo(offset2, this.length, top2 + this.spaceAbove, this.height - this.spaceAbove, this.breaks);
   }
   replace(_from, _to, nodes) {
     let node2 = nodes[0];
@@ -8998,8 +8998,8 @@ var HeightMapText = class _HeightMapText extends HeightMapBlock {
       return HeightMap.of(nodes);
     }
   }
-  updateHeight(oracle, offset = 0, force = false, measured) {
-    if (measured && measured.from <= offset && measured.more) {
+  updateHeight(oracle, offset2 = 0, force = false, measured) {
+    if (measured && measured.from <= offset2 && measured.more) {
       this.setMeasuredHeight(measured);
     } else if (force || this.outdated) {
       this.spaceAbove = 0;
@@ -9016,8 +9016,8 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
   constructor(length) {
     super(length, 0);
   }
-  heightMetrics(oracle, offset) {
-    let firstLine = oracle.doc.lineAt(offset).number, lastLine = oracle.doc.lineAt(offset + this.length).number;
+  heightMetrics(oracle, offset2) {
+    let firstLine = oracle.doc.lineAt(offset2).number, lastLine = oracle.doc.lineAt(offset2 + this.length).number;
     let lines = lastLine - firstLine + 1;
     let perLine, perChar = 0;
     if (oracle.lineWrapping) {
@@ -9030,10 +9030,10 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
     }
     return { firstLine, lastLine, perLine, perChar };
   }
-  blockAt(height, oracle, top2, offset) {
-    let { firstLine, lastLine, perLine, perChar } = this.heightMetrics(oracle, offset);
+  blockAt(height, oracle, top2, offset2) {
+    let { firstLine, lastLine, perLine, perChar } = this.heightMetrics(oracle, offset2);
     if (oracle.lineWrapping) {
-      let guess = offset + (height < oracle.lineHeight ? 0 : Math.round(Math.max(0, Math.min(1, (height - top2) / this.height)) * this.length));
+      let guess = offset2 + (height < oracle.lineHeight ? 0 : Math.round(Math.max(0, Math.min(1, (height - top2) / this.height)) * this.length));
       let line = oracle.doc.lineAt(guess), lineHeight = perLine + line.length * perChar;
       let lineTop = Math.max(top2, height - lineHeight / 2);
       return new BlockInfo(line.from, line.length, lineTop, lineHeight, 0);
@@ -9043,28 +9043,28 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
       return new BlockInfo(from, length, top2 + perLine * line, perLine, 0);
     }
   }
-  lineAt(value, type, oracle, top2, offset) {
+  lineAt(value, type, oracle, top2, offset2) {
     if (type == QueryType.ByHeight)
-      return this.blockAt(value, oracle, top2, offset);
+      return this.blockAt(value, oracle, top2, offset2);
     if (type == QueryType.ByPosNoHeight) {
       let { from, to } = oracle.doc.lineAt(value);
       return new BlockInfo(from, to - from, 0, 0, 0);
     }
-    let { firstLine, perLine, perChar } = this.heightMetrics(oracle, offset);
+    let { firstLine, perLine, perChar } = this.heightMetrics(oracle, offset2);
     let line = oracle.doc.lineAt(value), lineHeight = perLine + line.length * perChar;
     let linesAbove = line.number - firstLine;
-    let lineTop = top2 + perLine * linesAbove + perChar * (line.from - offset - linesAbove);
+    let lineTop = top2 + perLine * linesAbove + perChar * (line.from - offset2 - linesAbove);
     return new BlockInfo(line.from, line.length, Math.max(top2, Math.min(lineTop, top2 + this.height - lineHeight)), lineHeight, 0);
   }
-  forEachLine(from, to, oracle, top2, offset, f) {
-    from = Math.max(from, offset);
-    to = Math.min(to, offset + this.length);
-    let { firstLine, perLine, perChar } = this.heightMetrics(oracle, offset);
+  forEachLine(from, to, oracle, top2, offset2, f) {
+    from = Math.max(from, offset2);
+    to = Math.min(to, offset2 + this.length);
+    let { firstLine, perLine, perChar } = this.heightMetrics(oracle, offset2);
     for (let pos = from, lineTop = top2; pos <= to; ) {
       let line = oracle.doc.lineAt(pos);
       if (pos == from) {
         let linesAbove = line.number - firstLine;
-        lineTop += perLine * linesAbove + perChar * (from - offset - linesAbove);
+        lineTop += perLine * linesAbove + perChar * (from - offset2 - linesAbove);
       }
       let lineHeight = perLine + perChar * line.length;
       f(new BlockInfo(line.from, line.length, lineTop, lineHeight, 0));
@@ -9096,12 +9096,12 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
   decomposeRight(from, result) {
     result.push(null, new _HeightMapGap(this.length - from - 1));
   }
-  updateHeight(oracle, offset = 0, force = false, measured) {
-    let end = offset + this.length;
-    if (measured && measured.from <= offset + this.length && measured.more) {
-      let nodes = [], pos = Math.max(offset, measured.from), singleHeight = -1;
-      if (measured.from > offset)
-        nodes.push(new _HeightMapGap(measured.from - offset - 1).updateHeight(oracle, offset));
+  updateHeight(oracle, offset2 = 0, force = false, measured) {
+    let end = offset2 + this.length;
+    if (measured && measured.from <= offset2 + this.length && measured.more) {
+      let nodes = [], pos = Math.max(offset2, measured.from), singleHeight = -1;
+      if (measured.from > offset2)
+        nodes.push(new _HeightMapGap(measured.from - offset2 - 1).updateHeight(oracle, offset2));
       while (pos <= end && measured.more) {
         let len = oracle.doc.lineAt(pos).length;
         if (nodes.length)
@@ -9123,11 +9123,11 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
       if (pos <= end)
         nodes.push(null, new _HeightMapGap(end - pos).updateHeight(oracle, pos));
       let result = HeightMap.of(nodes);
-      if (singleHeight < 0 || Math.abs(result.height - this.height) >= Epsilon || Math.abs(singleHeight - this.heightMetrics(oracle, offset).perLine) >= Epsilon)
+      if (singleHeight < 0 || Math.abs(result.height - this.height) >= Epsilon || Math.abs(singleHeight - this.heightMetrics(oracle, offset2).perLine) >= Epsilon)
         heightChangeFlag = true;
       return replace(this, result);
     } else if (force || this.outdated) {
-      this.setHeight(oracle.heightForGap(offset, offset + this.length));
+      this.setHeight(oracle.heightForGap(offset2, offset2 + this.length));
       this.outdated = false;
     }
     return this;
@@ -9148,33 +9148,33 @@ var HeightMapBranch = class extends HeightMap {
   get break() {
     return this.flags & 1;
   }
-  blockAt(height, oracle, top2, offset) {
+  blockAt(height, oracle, top2, offset2) {
     let mid = top2 + this.left.height;
-    return height < mid ? this.left.blockAt(height, oracle, top2, offset) : this.right.blockAt(height, oracle, mid, offset + this.left.length + this.break);
+    return height < mid ? this.left.blockAt(height, oracle, top2, offset2) : this.right.blockAt(height, oracle, mid, offset2 + this.left.length + this.break);
   }
-  lineAt(value, type, oracle, top2, offset) {
-    let rightTop = top2 + this.left.height, rightOffset = offset + this.left.length + this.break;
+  lineAt(value, type, oracle, top2, offset2) {
+    let rightTop = top2 + this.left.height, rightOffset = offset2 + this.left.length + this.break;
     let left = type == QueryType.ByHeight ? value < rightTop : value < rightOffset;
-    let base3 = left ? this.left.lineAt(value, type, oracle, top2, offset) : this.right.lineAt(value, type, oracle, rightTop, rightOffset);
+    let base3 = left ? this.left.lineAt(value, type, oracle, top2, offset2) : this.right.lineAt(value, type, oracle, rightTop, rightOffset);
     if (this.break || (left ? base3.to < rightOffset : base3.from > rightOffset))
       return base3;
     let subQuery = type == QueryType.ByPosNoHeight ? QueryType.ByPosNoHeight : QueryType.ByPos;
     if (left)
       return base3.join(this.right.lineAt(rightOffset, subQuery, oracle, rightTop, rightOffset));
     else
-      return this.left.lineAt(rightOffset, subQuery, oracle, top2, offset).join(base3);
+      return this.left.lineAt(rightOffset, subQuery, oracle, top2, offset2).join(base3);
   }
-  forEachLine(from, to, oracle, top2, offset, f) {
-    let rightTop = top2 + this.left.height, rightOffset = offset + this.left.length + this.break;
+  forEachLine(from, to, oracle, top2, offset2, f) {
+    let rightTop = top2 + this.left.height, rightOffset = offset2 + this.left.length + this.break;
     if (this.break) {
       if (from < rightOffset)
-        this.left.forEachLine(from, to, oracle, top2, offset, f);
+        this.left.forEachLine(from, to, oracle, top2, offset2, f);
       if (to >= rightOffset)
         this.right.forEachLine(from, to, oracle, rightTop, rightOffset, f);
     } else {
-      let mid = this.lineAt(rightOffset, QueryType.ByPos, oracle, top2, offset);
+      let mid = this.lineAt(rightOffset, QueryType.ByPos, oracle, top2, offset2);
       if (from < mid.from)
-        this.left.forEachLine(from, Math.min(to, mid.from - 1), oracle, top2, offset, f);
+        this.left.forEachLine(from, Math.min(to, mid.from - 1), oracle, top2, offset2, f);
       if (mid.to >= from && mid.from <= to)
         f(mid);
       if (to > mid.to)
@@ -9236,12 +9236,12 @@ var HeightMapBranch = class extends HeightMap {
     this.length = left.length + this.break + right.length;
     return this;
   }
-  updateHeight(oracle, offset = 0, force = false, measured) {
-    let { left, right } = this, rightStart = offset + left.length + this.break, rebalance = null;
-    if (measured && measured.from <= offset + left.length && measured.more)
-      rebalance = left = left.updateHeight(oracle, offset, force, measured);
+  updateHeight(oracle, offset2 = 0, force = false, measured) {
+    let { left, right } = this, rightStart = offset2 + left.length + this.break, rebalance = null;
+    if (measured && measured.from <= offset2 + left.length && measured.more)
+      rebalance = left = left.updateHeight(oracle, offset2, force, measured);
     else
-      left.updateHeight(oracle, offset, force);
+      left.updateHeight(oracle, offset2, force);
     if (measured && measured.from <= rightStart + right.length && measured.more)
       rebalance = right = right.updateHeight(oracle, rightStart, force, measured);
     else
@@ -11654,8 +11654,8 @@ var EditorView = class _EditorView {
   for associating positions with DOM events. Will raise an error
   when `node` isn't part of the editor content.
   */
-  posAtDOM(node2, offset = 0) {
-    return this.docView.posFromDOM(node2, offset);
+  posAtDOM(node2, offset2 = 0) {
+    return this.docView.posFromDOM(node2, offset2);
   }
   posAtCoords(coords, precise = true) {
     this.readMeasured();
@@ -12930,9 +12930,9 @@ function absoluteColumn(view2, x) {
   return ref ? Math.round(Math.abs((ref.left - x) / view2.defaultCharacterWidth)) : -1;
 }
 function getPos(view2, event) {
-  let offset = view2.posAtCoords({ x: event.clientX, y: event.clientY }, false);
-  let line = view2.state.doc.lineAt(offset), off = offset - line.from;
-  let col = off > MaxOff ? -1 : off == line.length ? absoluteColumn(view2, event.clientX) : countColumn(line.text, view2.state.tabSize, offset - line.from);
+  let offset2 = view2.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+  let line = view2.state.doc.lineAt(offset2), off = offset2 - line.from;
+  let col = off > MaxOff ? -1 : off == line.length ? absoluteColumn(view2, event.clientX) : countColumn(line.text, view2.state.tabSize, offset2 - line.from);
   return { line: line.number, col, off };
 }
 function rectangleSelectionStyle(view2, event) {
@@ -13270,10 +13270,10 @@ var tooltipPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
       let arrow = tooltip.arrow ? tView.dom.querySelector(".cm-tooltip-arrow") : null;
       let arrowHeight = arrow ? 7 : 0;
       let width = size.right - size.left, height = (_a2 = knownHeight.get(tView)) !== null && _a2 !== void 0 ? _a2 : size.bottom - size.top;
-      let offset = tView.offset || noOffset, ltr = this.view.textDirection == Direction.LTR;
-      let left = size.width > space4.right - space4.left ? ltr ? space4.left : space4.right - size.width : ltr ? Math.max(space4.left, Math.min(pos.left - (arrow ? 14 : 0) + offset.x, space4.right - width)) : Math.min(Math.max(space4.left, pos.left - width + (arrow ? 14 : 0) - offset.x), space4.right - width);
+      let offset2 = tView.offset || noOffset, ltr = this.view.textDirection == Direction.LTR;
+      let left = size.width > space4.right - space4.left ? ltr ? space4.left : space4.right - size.width : ltr ? Math.max(space4.left, Math.min(pos.left - (arrow ? 14 : 0) + offset2.x, space4.right - width)) : Math.min(Math.max(space4.left, pos.left - width + (arrow ? 14 : 0) - offset2.x), space4.right - width);
       let above = this.above[i];
-      if (!tooltip.strictSide && (above ? pos.top - height - arrowHeight - offset.y < space4.top : pos.bottom + height + arrowHeight + offset.y > space4.bottom) && above == space4.bottom - pos.bottom > pos.top - space4.top)
+      if (!tooltip.strictSide && (above ? pos.top - height - arrowHeight - offset2.y < space4.top : pos.bottom + height + arrowHeight + offset2.y > space4.bottom) && above == space4.bottom - pos.bottom > pos.top - space4.top)
         above = this.above[i] = !above;
       let spaceVert = (above ? pos.top - space4.top : space4.bottom - pos.bottom) - arrowHeight;
       if (spaceVert < height && tView.resize !== false) {
@@ -13286,7 +13286,7 @@ var tooltipPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
       } else if (dom.style.height) {
         dom.style.height = "";
       }
-      let top2 = above ? pos.top - height - arrowHeight - offset.y : pos.bottom + arrowHeight + offset.y;
+      let top2 = above ? pos.top - height - arrowHeight - offset2.y : pos.bottom + arrowHeight + offset2.y;
       let right = left + width;
       if (tView.overlap !== true) {
         for (let r of others)
@@ -13301,7 +13301,7 @@ var tooltipPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
         setLeftStyle(dom, (left - measured.fixedLeft) / scaleX);
       }
       if (arrow) {
-        let arrowLeft = pos.left + (ltr ? offset.x : -offset.x) - (left + 14 - 7);
+        let arrowLeft = pos.left + (ltr ? offset2.x : -offset2.x) - (left + 14 - 7);
         arrow.style.left = arrowLeft / scaleX + "px";
       }
       if (tView.overlap !== true)
@@ -15934,7 +15934,7 @@ function balanceRange(balanceType, children, positions, from, to, start2, length
     /* Balance.BranchFactor */
   );
   let localChildren = [], localPositions = [];
-  function divide(children2, positions2, from2, to2, offset) {
+  function divide(children2, positions2, from2, to2, offset2) {
     for (let i = from2; i < to2; ) {
       let groupFrom = i, groupStart = positions2[i], groupSize = nodeSize(balanceType, children2[i]);
       i++;
@@ -15947,7 +15947,7 @@ function balanceRange(balanceType, children, positions, from, to, start2, length
       if (i == groupFrom + 1) {
         if (groupSize > maxChild) {
           let only = children2[groupFrom];
-          divide(only.children, only.positions, 0, only.children.length, positions2[groupFrom] + offset);
+          divide(only.children, only.positions, 0, only.children.length, positions2[groupFrom] + offset2);
           continue;
         }
         localChildren.push(children2[groupFrom]);
@@ -15955,7 +15955,7 @@ function balanceRange(balanceType, children, positions, from, to, start2, length
         let length2 = positions2[i - 1] + children2[i - 1].length - groupStart;
         localChildren.push(balanceRange(balanceType, children2, positions2, groupFrom, i, groupStart, length2, null, mkTree));
       }
-      localPositions.push(groupStart + offset - start2);
+      localPositions.push(groupStart + offset2 - start2);
     }
   }
   divide(children, positions, from, to, 0);
@@ -16014,11 +16014,11 @@ var TreeFragment = class _TreeFragment {
   [`applyChanges`](#common.TreeFragment^applyChanges) instead of
   calling this directly.
   */
-  constructor(from, to, tree, offset, openStart = false, openEnd = false) {
+  constructor(from, to, tree, offset2, openStart = false, openEnd = false) {
     this.from = from;
     this.to = to;
     this.tree = tree;
-    this.offset = offset;
+    this.offset = offset2;
     this.open = (openStart ? 1 : 0) | (openEnd ? 2 : 0);
   }
   /**
@@ -16346,8 +16346,8 @@ function materialize(cursor) {
   }
 }
 var StructureCursor = class {
-  constructor(root, offset) {
-    this.offset = offset;
+  constructor(root, offset2) {
+    this.offset = offset2;
     this.done = false;
     this.cursor = root.cursor(IterMode.IncludeAnonymous | IterMode.IgnoreMounts | IterMode.ExcludeBuffers);
   }
@@ -18811,6 +18811,1823 @@ var marks = {
   auto: /* @__PURE__ */ Decoration.mark({ class: "cm-iso", inclusive: true, attributes: { dir: "auto" }, bidiIsolate: null })
 };
 
+// node_modules/@codemirror/autocomplete/dist/index.js
+var CompletionContext = class {
+  /**
+  Create a new completion context. (Mostly useful for testing
+  completion sources—in the editor, the extension will create
+  these for you.)
+  */
+  constructor(state, pos, explicit, view2) {
+    this.state = state;
+    this.pos = pos;
+    this.explicit = explicit;
+    this.view = view2;
+    this.abortListeners = [];
+    this.abortOnDocChange = false;
+  }
+  /**
+  Get the extent, content, and (if there is a token) type of the
+  token before `this.pos`.
+  */
+  tokenBefore(types2) {
+    let token = syntaxTree(this.state).resolveInner(this.pos, -1);
+    while (token && types2.indexOf(token.name) < 0)
+      token = token.parent;
+    return token ? {
+      from: token.from,
+      to: this.pos,
+      text: this.state.sliceDoc(token.from, this.pos),
+      type: token.type
+    } : null;
+  }
+  /**
+  Get the match of the given expression directly before the
+  cursor.
+  */
+  matchBefore(expr) {
+    let line = this.state.doc.lineAt(this.pos);
+    let start2 = Math.max(line.from, this.pos - 250);
+    let str = line.text.slice(start2 - line.from, this.pos - line.from);
+    let found = str.search(ensureAnchor(expr, false));
+    return found < 0 ? null : { from: start2 + found, to: this.pos, text: str.slice(found) };
+  }
+  /**
+  Yields true when the query has been aborted. Can be useful in
+  asynchronous queries to avoid doing work that will be ignored.
+  */
+  get aborted() {
+    return this.abortListeners == null;
+  }
+  /**
+  Allows you to register abort handlers, which will be called when
+  the query is
+  [aborted](https://codemirror.net/6/docs/ref/#autocomplete.CompletionContext.aborted).
+  
+  By default, running queries will not be aborted for regular
+  typing or backspacing, on the assumption that they are likely to
+  return a result with a
+  [`validFor`](https://codemirror.net/6/docs/ref/#autocomplete.CompletionResult.validFor) field that
+  allows the result to be used after all. Passing `onDocChange:
+  true` will cause this query to be aborted for any document
+  change.
+  */
+  addEventListener(type, listener, options) {
+    if (type == "abort" && this.abortListeners) {
+      this.abortListeners.push(listener);
+      if (options && options.onDocChange)
+        this.abortOnDocChange = true;
+    }
+  }
+};
+function toSet(chars) {
+  let flat = Object.keys(chars).join("");
+  let words = /\w/.test(flat);
+  if (words)
+    flat = flat.replace(/\w/g, "");
+  return `[${words ? "\\w" : ""}${flat.replace(/[^\w\s]/g, "\\$&")}]`;
+}
+function prefixMatch(options) {
+  let first = /* @__PURE__ */ Object.create(null), rest = /* @__PURE__ */ Object.create(null);
+  for (let { label } of options) {
+    first[label[0]] = true;
+    for (let i = 1; i < label.length; i++)
+      rest[label[i]] = true;
+  }
+  let source = toSet(first) + toSet(rest) + "*$";
+  return [new RegExp("^" + source), new RegExp(source)];
+}
+function completeFromList(list) {
+  let options = list.map((o) => typeof o == "string" ? { label: o } : o);
+  let [validFor, match] = options.every((o) => /^\w+$/.test(o.label)) ? [/\w*$/, /\w+$/] : prefixMatch(options);
+  return (context) => {
+    let token = context.matchBefore(match);
+    return token || context.explicit ? { from: token ? token.from : context.pos, options, validFor } : null;
+  };
+}
+function ifNotIn(nodes, source) {
+  return (context) => {
+    for (let pos = syntaxTree(context.state).resolveInner(context.pos, -1); pos; pos = pos.parent) {
+      if (nodes.indexOf(pos.name) > -1)
+        return null;
+      if (pos.type.isTop)
+        break;
+    }
+    return source(context);
+  };
+}
+var Option2 = class {
+  constructor(completion, source, match, score2) {
+    this.completion = completion;
+    this.source = source;
+    this.match = match;
+    this.score = score2;
+  }
+};
+function cur(state) {
+  return state.selection.main.from;
+}
+function ensureAnchor(expr, start2) {
+  var _a2;
+  let { source } = expr;
+  let addStart = start2 && source[0] != "^", addEnd = source[source.length - 1] != "$";
+  if (!addStart && !addEnd)
+    return expr;
+  return new RegExp(`${addStart ? "^" : ""}(?:${source})${addEnd ? "$" : ""}`, (_a2 = expr.flags) !== null && _a2 !== void 0 ? _a2 : expr.ignoreCase ? "i" : "");
+}
+var pickedCompletion = /* @__PURE__ */ Annotation.define();
+function insertCompletionText(state, text, from, to) {
+  let { main } = state.selection, fromOff = from - main.from, toOff = to - main.from;
+  return {
+    ...state.changeByRange((range) => {
+      if (range != main && from != to && state.sliceDoc(range.from + fromOff, range.from + toOff) != state.sliceDoc(from, to))
+        return { range };
+      let lines = state.toText(text);
+      return {
+        changes: { from: range.from + fromOff, to: to == main.from ? range.to : range.from + toOff, insert: lines },
+        range: EditorSelection.cursor(range.from + fromOff + lines.length)
+      };
+    }),
+    scrollIntoView: true,
+    userEvent: "input.complete"
+  };
+}
+var SourceCache = /* @__PURE__ */ new WeakMap();
+function asSource(source) {
+  if (!Array.isArray(source))
+    return source;
+  let known = SourceCache.get(source);
+  if (!known)
+    SourceCache.set(source, known = completeFromList(source));
+  return known;
+}
+var startCompletionEffect = /* @__PURE__ */ StateEffect.define();
+var closeCompletionEffect = /* @__PURE__ */ StateEffect.define();
+var FuzzyMatcher = class {
+  constructor(pattern) {
+    this.pattern = pattern;
+    this.chars = [];
+    this.folded = [];
+    this.any = [];
+    this.precise = [];
+    this.byWord = [];
+    this.score = 0;
+    this.matched = [];
+    for (let p = 0; p < pattern.length; ) {
+      let char = codePointAt2(pattern, p), size = codePointSize2(char);
+      this.chars.push(char);
+      let part = pattern.slice(p, p + size), upper = part.toUpperCase();
+      this.folded.push(codePointAt2(upper == part ? part.toLowerCase() : upper, 0));
+      p += size;
+    }
+    this.astral = pattern.length != this.chars.length;
+  }
+  ret(score2, matched) {
+    this.score = score2;
+    this.matched = matched;
+    return this;
+  }
+  // Matches a given word (completion) against the pattern (input).
+  // Will return a boolean indicating whether there was a match and,
+  // on success, set `this.score` to the score, `this.matched` to an
+  // array of `from, to` pairs indicating the matched parts of `word`.
+  //
+  // The score is a number that is more negative the worse the match
+  // is. See `Penalty` above.
+  match(word) {
+    if (this.pattern.length == 0)
+      return this.ret(-100, []);
+    if (word.length < this.pattern.length)
+      return null;
+    let { chars, folded, any, precise, byWord } = this;
+    if (chars.length == 1) {
+      let first = codePointAt2(word, 0), firstSize = codePointSize2(first);
+      let score2 = firstSize == word.length ? 0 : -100;
+      if (first == chars[0]) ;
+      else if (first == folded[0])
+        score2 += -200;
+      else
+        return null;
+      return this.ret(score2, [0, firstSize]);
+    }
+    let direct = word.indexOf(this.pattern);
+    if (direct == 0)
+      return this.ret(word.length == this.pattern.length ? 0 : -100, [0, this.pattern.length]);
+    let len = chars.length, anyTo = 0;
+    if (direct < 0) {
+      for (let i = 0, e = Math.min(word.length, 200); i < e && anyTo < len; ) {
+        let next = codePointAt2(word, i);
+        if (next == chars[anyTo] || next == folded[anyTo])
+          any[anyTo++] = i;
+        i += codePointSize2(next);
+      }
+      if (anyTo < len)
+        return null;
+    }
+    let preciseTo = 0;
+    let byWordTo = 0, byWordFolded = false;
+    let adjacentTo = 0, adjacentStart = -1, adjacentEnd = -1;
+    let hasLower = /[a-z]/.test(word), wordAdjacent = true;
+    for (let i = 0, e = Math.min(word.length, 200), prevType = 0; i < e && byWordTo < len; ) {
+      let next = codePointAt2(word, i);
+      if (direct < 0) {
+        if (preciseTo < len && next == chars[preciseTo])
+          precise[preciseTo++] = i;
+        if (adjacentTo < len) {
+          if (next == chars[adjacentTo] || next == folded[adjacentTo]) {
+            if (adjacentTo == 0)
+              adjacentStart = i;
+            adjacentEnd = i + 1;
+            adjacentTo++;
+          } else {
+            adjacentTo = 0;
+          }
+        }
+      }
+      let ch, type = next < 255 ? next >= 48 && next <= 57 || next >= 97 && next <= 122 ? 2 : next >= 65 && next <= 90 ? 1 : 0 : (ch = fromCodePoint(next)) != ch.toLowerCase() ? 1 : ch != ch.toUpperCase() ? 2 : 0;
+      if (!i || type == 1 && hasLower || prevType == 0 && type != 0) {
+        if (chars[byWordTo] == next || folded[byWordTo] == next && (byWordFolded = true))
+          byWord[byWordTo++] = i;
+        else if (byWord.length)
+          wordAdjacent = false;
+      }
+      prevType = type;
+      i += codePointSize2(next);
+    }
+    if (byWordTo == len && byWord[0] == 0 && wordAdjacent)
+      return this.result(-100 + (byWordFolded ? -200 : 0), byWord, word);
+    if (adjacentTo == len && adjacentStart == 0)
+      return this.ret(-200 - word.length + (adjacentEnd == word.length ? 0 : -100), [0, adjacentEnd]);
+    if (direct > -1)
+      return this.ret(-700 - word.length, [direct, direct + this.pattern.length]);
+    if (adjacentTo == len)
+      return this.ret(-200 + -700 - word.length, [adjacentStart, adjacentEnd]);
+    if (byWordTo == len)
+      return this.result(-100 + (byWordFolded ? -200 : 0) + -700 + (wordAdjacent ? 0 : -1100), byWord, word);
+    return chars.length == 2 ? null : this.result((any[0] ? -700 : 0) + -200 + -1100, any, word);
+  }
+  result(score2, positions, word) {
+    let result = [], i = 0;
+    for (let pos of positions) {
+      let to = pos + (this.astral ? codePointSize2(codePointAt2(word, pos)) : 1);
+      if (i && result[i - 1] == pos)
+        result[i - 1] = to;
+      else {
+        result[i++] = pos;
+        result[i++] = to;
+      }
+    }
+    return this.ret(score2 - word.length, result);
+  }
+};
+var StrictMatcher = class {
+  constructor(pattern) {
+    this.pattern = pattern;
+    this.matched = [];
+    this.score = 0;
+    this.folded = pattern.toLowerCase();
+  }
+  match(word) {
+    if (word.length < this.pattern.length)
+      return null;
+    let start2 = word.slice(0, this.pattern.length);
+    let match = start2 == this.pattern ? 0 : start2.toLowerCase() == this.folded ? -200 : null;
+    if (match == null)
+      return null;
+    this.matched = [0, start2.length];
+    this.score = match + (word.length == this.pattern.length ? 0 : -100);
+    return this;
+  }
+};
+var completionConfig = /* @__PURE__ */ Facet.define({
+  combine(configs) {
+    return combineConfig(configs, {
+      activateOnTyping: true,
+      activateOnCompletion: () => false,
+      activateOnTypingDelay: 100,
+      selectOnOpen: true,
+      override: null,
+      closeOnBlur: true,
+      maxRenderedOptions: 100,
+      defaultKeymap: true,
+      tooltipClass: () => "",
+      optionClass: () => "",
+      aboveCursor: false,
+      icons: true,
+      addToOptions: [],
+      positionInfo: defaultPositionInfo,
+      filterStrict: false,
+      compareCompletions: (a4, b) => (a4.sortText || a4.label).localeCompare(b.sortText || b.label),
+      interactionDelay: 75,
+      updateSyncTime: 100
+    }, {
+      defaultKeymap: (a4, b) => a4 && b,
+      closeOnBlur: (a4, b) => a4 && b,
+      icons: (a4, b) => a4 && b,
+      tooltipClass: (a4, b) => (c) => joinClass(a4(c), b(c)),
+      optionClass: (a4, b) => (c) => joinClass(a4(c), b(c)),
+      addToOptions: (a4, b) => a4.concat(b),
+      filterStrict: (a4, b) => a4 || b
+    });
+  }
+});
+function joinClass(a4, b) {
+  return a4 ? b ? a4 + " " + b : a4 : b;
+}
+function defaultPositionInfo(view2, list, option, info, space4, tooltip) {
+  let rtl = view2.textDirection == Direction.RTL, left = rtl, narrow = false;
+  let side = "top", offset2, maxWidth;
+  let spaceLeft = list.left - space4.left, spaceRight = space4.right - list.right;
+  let infoWidth = info.right - info.left, infoHeight = info.bottom - info.top;
+  if (left && spaceLeft < Math.min(infoWidth, spaceRight))
+    left = false;
+  else if (!left && spaceRight < Math.min(infoWidth, spaceLeft))
+    left = true;
+  if (infoWidth <= (left ? spaceLeft : spaceRight)) {
+    offset2 = Math.max(space4.top, Math.min(option.top, space4.bottom - infoHeight)) - list.top;
+    maxWidth = Math.min(400, left ? spaceLeft : spaceRight);
+  } else {
+    narrow = true;
+    maxWidth = Math.min(
+      400,
+      (rtl ? list.right : space4.right - list.left) - 30
+      /* Info.Margin */
+    );
+    let spaceBelow = space4.bottom - list.bottom;
+    if (spaceBelow >= infoHeight || spaceBelow > list.top) {
+      offset2 = option.bottom - list.top;
+    } else {
+      side = "bottom";
+      offset2 = list.bottom - option.top;
+    }
+  }
+  let scaleY = (list.bottom - list.top) / tooltip.offsetHeight;
+  let scaleX = (list.right - list.left) / tooltip.offsetWidth;
+  return {
+    style: `${side}: ${offset2 / scaleY}px; max-width: ${maxWidth / scaleX}px`,
+    class: "cm-completionInfo-" + (narrow ? rtl ? "left-narrow" : "right-narrow" : left ? "left" : "right")
+  };
+}
+var setSelectedEffect = /* @__PURE__ */ StateEffect.define();
+function optionContent(config2) {
+  let content3 = config2.addToOptions.slice();
+  if (config2.icons)
+    content3.push({
+      render(completion) {
+        let icon2 = document.createElement("div");
+        icon2.classList.add("cm-completionIcon");
+        if (completion.type)
+          icon2.classList.add(...completion.type.split(/\s+/g).map((cls) => "cm-completionIcon-" + cls));
+        icon2.setAttribute("aria-hidden", "true");
+        return icon2;
+      },
+      position: 20
+    });
+  content3.push({
+    render(completion, _s, _v, match) {
+      let labelElt = document.createElement("span");
+      labelElt.className = "cm-completionLabel";
+      let label = completion.displayLabel || completion.label, off = 0;
+      for (let j2 = 0; j2 < match.length; ) {
+        let from = match[j2++], to = match[j2++];
+        if (from > off)
+          labelElt.appendChild(document.createTextNode(label.slice(off, from)));
+        let span = labelElt.appendChild(document.createElement("span"));
+        span.appendChild(document.createTextNode(label.slice(from, to)));
+        span.className = "cm-completionMatchedText";
+        off = to;
+      }
+      if (off < label.length)
+        labelElt.appendChild(document.createTextNode(label.slice(off)));
+      return labelElt;
+    },
+    position: 50
+  }, {
+    render(completion) {
+      if (!completion.detail)
+        return null;
+      let detailElt = document.createElement("span");
+      detailElt.className = "cm-completionDetail";
+      detailElt.textContent = completion.detail;
+      return detailElt;
+    },
+    position: 80
+  });
+  return content3.sort((a4, b) => a4.position - b.position).map((a4) => a4.render);
+}
+function rangeAroundSelected(total, selected, max) {
+  if (total <= max)
+    return { from: 0, to: total };
+  if (selected < 0)
+    selected = 0;
+  if (selected <= total >> 1) {
+    let off2 = Math.floor(selected / max);
+    return { from: off2 * max, to: (off2 + 1) * max };
+  }
+  let off = Math.ceil((total - selected) / max);
+  return { from: total - off * max, to: total - (off - 1) * max };
+}
+var CompletionTooltip = class {
+  constructor(view2, stateField, applyCompletion2) {
+    this.view = view2;
+    this.stateField = stateField;
+    this.applyCompletion = applyCompletion2;
+    this.info = null;
+    this.infoDestroy = null;
+    this.placeInfoReq = {
+      read: () => this.measureInfo(),
+      write: (pos) => this.placeInfo(pos),
+      key: this
+    };
+    this.space = null;
+    this.currentClass = "";
+    let cState = view2.state.field(stateField);
+    let { options, selected } = cState.open;
+    let config2 = view2.state.facet(completionConfig);
+    this.optionContent = optionContent(config2);
+    this.optionClass = config2.optionClass;
+    this.tooltipClass = config2.tooltipClass;
+    this.range = rangeAroundSelected(options.length, selected, config2.maxRenderedOptions);
+    this.dom = document.createElement("div");
+    this.dom.className = "cm-tooltip-autocomplete";
+    this.updateTooltipClass(view2.state);
+    this.dom.addEventListener("mousedown", (e) => {
+      let { options: options2 } = view2.state.field(stateField).open;
+      for (let dom = e.target, match; dom && dom != this.dom; dom = dom.parentNode) {
+        if (dom.nodeName == "LI" && (match = /-(\d+)$/.exec(dom.id)) && +match[1] < options2.length) {
+          this.applyCompletion(view2, options2[+match[1]]);
+          e.preventDefault();
+          return;
+        }
+      }
+      if (e.target == this.list) {
+        let move = this.list.classList.contains("cm-completionListIncompleteTop") && e.clientY < this.list.firstChild.getBoundingClientRect().top ? this.range.from - 1 : this.list.classList.contains("cm-completionListIncompleteBottom") && e.clientY > this.list.lastChild.getBoundingClientRect().bottom ? this.range.to : null;
+        if (move != null) {
+          view2.dispatch({ effects: setSelectedEffect.of(move) });
+          e.preventDefault();
+        }
+      }
+    });
+    this.dom.addEventListener("focusout", (e) => {
+      let state = view2.state.field(this.stateField, false);
+      if (state && state.tooltip && view2.state.facet(completionConfig).closeOnBlur && e.relatedTarget != view2.contentDOM)
+        view2.dispatch({ effects: closeCompletionEffect.of(null) });
+    });
+    this.showOptions(options, cState.id);
+  }
+  mount() {
+    this.updateSel();
+  }
+  showOptions(options, id2) {
+    if (this.list)
+      this.list.remove();
+    this.list = this.dom.appendChild(this.createListBox(options, id2, this.range));
+    this.list.addEventListener("scroll", () => {
+      if (this.info)
+        this.view.requestMeasure(this.placeInfoReq);
+    });
+  }
+  update(update) {
+    var _a2;
+    let cState = update.state.field(this.stateField);
+    let prevState = update.startState.field(this.stateField);
+    this.updateTooltipClass(update.state);
+    if (cState != prevState) {
+      let { options, selected, disabled } = cState.open;
+      if (!prevState.open || prevState.open.options != options) {
+        this.range = rangeAroundSelected(options.length, selected, update.state.facet(completionConfig).maxRenderedOptions);
+        this.showOptions(options, cState.id);
+      }
+      this.updateSel();
+      if (disabled != ((_a2 = prevState.open) === null || _a2 === void 0 ? void 0 : _a2.disabled))
+        this.dom.classList.toggle("cm-tooltip-autocomplete-disabled", !!disabled);
+    }
+  }
+  updateTooltipClass(state) {
+    let cls = this.tooltipClass(state);
+    if (cls != this.currentClass) {
+      for (let c of this.currentClass.split(" "))
+        if (c)
+          this.dom.classList.remove(c);
+      for (let c of cls.split(" "))
+        if (c)
+          this.dom.classList.add(c);
+      this.currentClass = cls;
+    }
+  }
+  positioned(space4) {
+    this.space = space4;
+    if (this.info)
+      this.view.requestMeasure(this.placeInfoReq);
+  }
+  updateSel() {
+    let cState = this.view.state.field(this.stateField), open = cState.open;
+    if (open.selected > -1 && open.selected < this.range.from || open.selected >= this.range.to) {
+      this.range = rangeAroundSelected(open.options.length, open.selected, this.view.state.facet(completionConfig).maxRenderedOptions);
+      this.showOptions(open.options, cState.id);
+    }
+    let newSel = this.updateSelectedOption(open.selected);
+    if (newSel) {
+      this.destroyInfo();
+      let { completion } = open.options[open.selected];
+      let { info } = completion;
+      if (!info)
+        return;
+      let infoResult = typeof info === "string" ? document.createTextNode(info) : info(completion);
+      if (!infoResult)
+        return;
+      if ("then" in infoResult) {
+        infoResult.then((obj) => {
+          if (obj && this.view.state.field(this.stateField, false) == cState)
+            this.addInfoPane(obj, completion);
+        }).catch((e) => logException(this.view.state, e, "completion info"));
+      } else {
+        this.addInfoPane(infoResult, completion);
+        newSel.setAttribute("aria-describedby", this.info.id);
+      }
+    }
+  }
+  addInfoPane(content3, completion) {
+    this.destroyInfo();
+    let wrap = this.info = document.createElement("div");
+    wrap.className = "cm-tooltip cm-completionInfo";
+    wrap.id = "cm-completionInfo-" + Math.floor(Math.random() * 65535).toString(16);
+    if (content3.nodeType != null) {
+      wrap.appendChild(content3);
+      this.infoDestroy = null;
+    } else {
+      let { dom, destroy } = content3;
+      wrap.appendChild(dom);
+      this.infoDestroy = destroy || null;
+    }
+    this.dom.appendChild(wrap);
+    this.view.requestMeasure(this.placeInfoReq);
+  }
+  updateSelectedOption(selected) {
+    let set = null;
+    for (let opt = this.list.firstChild, i = this.range.from; opt; opt = opt.nextSibling, i++) {
+      if (opt.nodeName != "LI" || !opt.id) {
+        i--;
+      } else if (i == selected) {
+        if (!opt.hasAttribute("aria-selected")) {
+          opt.setAttribute("aria-selected", "true");
+          set = opt;
+        }
+      } else {
+        if (opt.hasAttribute("aria-selected")) {
+          opt.removeAttribute("aria-selected");
+          opt.removeAttribute("aria-describedby");
+        }
+      }
+    }
+    if (set)
+      scrollIntoView2(this.list, set);
+    return set;
+  }
+  measureInfo() {
+    let sel = this.dom.querySelector("[aria-selected]");
+    if (!sel || !this.info)
+      return null;
+    let listRect = this.dom.getBoundingClientRect();
+    let infoRect = this.info.getBoundingClientRect();
+    let selRect = sel.getBoundingClientRect();
+    let space4 = this.space;
+    if (!space4) {
+      let docElt = this.dom.ownerDocument.documentElement;
+      space4 = { left: 0, top: 0, right: docElt.clientWidth, bottom: docElt.clientHeight };
+    }
+    if (selRect.top > Math.min(space4.bottom, listRect.bottom) - 10 || selRect.bottom < Math.max(space4.top, listRect.top) + 10)
+      return null;
+    return this.view.state.facet(completionConfig).positionInfo(this.view, listRect, selRect, infoRect, space4, this.dom);
+  }
+  placeInfo(pos) {
+    if (this.info) {
+      if (pos) {
+        if (pos.style)
+          this.info.style.cssText = pos.style;
+        this.info.className = "cm-tooltip cm-completionInfo " + (pos.class || "");
+      } else {
+        this.info.style.cssText = "top: -1e6px";
+      }
+    }
+  }
+  createListBox(options, id2, range) {
+    const ul = document.createElement("ul");
+    ul.id = id2;
+    ul.setAttribute("role", "listbox");
+    ul.setAttribute("aria-expanded", "true");
+    ul.setAttribute("aria-label", this.view.state.phrase("Completions"));
+    ul.addEventListener("mousedown", (e) => {
+      if (e.target == ul)
+        e.preventDefault();
+    });
+    let curSection = null;
+    for (let i = range.from; i < range.to; i++) {
+      let { completion, match } = options[i], { section } = completion;
+      if (section) {
+        let name2 = typeof section == "string" ? section : section.name;
+        if (name2 != curSection && (i > range.from || range.from == 0)) {
+          curSection = name2;
+          if (typeof section != "string" && section.header) {
+            ul.appendChild(section.header(section));
+          } else {
+            let header = ul.appendChild(document.createElement("completion-section"));
+            header.textContent = name2;
+          }
+        }
+      }
+      const li = ul.appendChild(document.createElement("li"));
+      li.id = id2 + "-" + i;
+      li.setAttribute("role", "option");
+      let cls = this.optionClass(completion);
+      if (cls)
+        li.className = cls;
+      for (let source of this.optionContent) {
+        let node2 = source(completion, this.view.state, this.view, match);
+        if (node2)
+          li.appendChild(node2);
+      }
+    }
+    if (range.from)
+      ul.classList.add("cm-completionListIncompleteTop");
+    if (range.to < options.length)
+      ul.classList.add("cm-completionListIncompleteBottom");
+    return ul;
+  }
+  destroyInfo() {
+    if (this.info) {
+      if (this.infoDestroy)
+        this.infoDestroy();
+      this.info.remove();
+      this.info = null;
+    }
+  }
+  destroy() {
+    this.destroyInfo();
+  }
+};
+function completionTooltip(stateField, applyCompletion2) {
+  return (view2) => new CompletionTooltip(view2, stateField, applyCompletion2);
+}
+function scrollIntoView2(container, element2) {
+  let parent = container.getBoundingClientRect();
+  let self = element2.getBoundingClientRect();
+  let scaleY = parent.height / container.offsetHeight;
+  if (self.top < parent.top)
+    container.scrollTop -= (parent.top - self.top) / scaleY;
+  else if (self.bottom > parent.bottom)
+    container.scrollTop += (self.bottom - parent.bottom) / scaleY;
+}
+function score(option) {
+  return (option.boost || 0) * 100 + (option.apply ? 10 : 0) + (option.info ? 5 : 0) + (option.type ? 1 : 0);
+}
+function sortOptions(active, state) {
+  let options = [];
+  let sections = null, dynamicSectionScore = null;
+  let addOption = (option) => {
+    options.push(option);
+    let { section } = option.completion;
+    if (section) {
+      if (!sections)
+        sections = [];
+      let name2 = typeof section == "string" ? section : section.name;
+      if (!sections.some((s) => s.name == name2))
+        sections.push(typeof section == "string" ? { name: name2 } : section);
+    }
+  };
+  let conf = state.facet(completionConfig);
+  for (let a4 of active)
+    if (a4.hasResult()) {
+      let getMatch = a4.result.getMatch;
+      if (a4.result.filter === false) {
+        for (let option of a4.result.options) {
+          addOption(new Option2(option, a4.source, getMatch ? getMatch(option) : [], 1e9 - options.length));
+        }
+      } else {
+        let pattern = state.sliceDoc(a4.from, a4.to), match;
+        let matcher = conf.filterStrict ? new StrictMatcher(pattern) : new FuzzyMatcher(pattern);
+        for (let option of a4.result.options)
+          if (match = matcher.match(option.label)) {
+            let matched = !option.displayLabel ? match.matched : getMatch ? getMatch(option, match.matched) : [];
+            let score2 = match.score + (option.boost || 0);
+            addOption(new Option2(option, a4.source, matched, score2));
+            if (typeof option.section == "object" && option.section.rank === "dynamic") {
+              let { name: name2 } = option.section;
+              if (!dynamicSectionScore)
+                dynamicSectionScore = /* @__PURE__ */ Object.create(null);
+              dynamicSectionScore[name2] = Math.max(score2, dynamicSectionScore[name2] || -1e9);
+            }
+          }
+      }
+    }
+  if (sections) {
+    let sectionOrder = /* @__PURE__ */ Object.create(null), pos = 0;
+    let cmp = (a4, b) => {
+      return (a4.rank === "dynamic" && b.rank === "dynamic" ? dynamicSectionScore[b.name] - dynamicSectionScore[a4.name] : 0) || (typeof a4.rank == "number" ? a4.rank : 1e9) - (typeof b.rank == "number" ? b.rank : 1e9) || (a4.name < b.name ? -1 : 1);
+    };
+    for (let s of sections.sort(cmp)) {
+      pos -= 1e5;
+      sectionOrder[s.name] = pos;
+    }
+    for (let option of options) {
+      let { section } = option.completion;
+      if (section)
+        option.score += sectionOrder[typeof section == "string" ? section : section.name];
+    }
+  }
+  let result = [], prev = null;
+  let compare2 = conf.compareCompletions;
+  for (let opt of options.sort((a4, b) => b.score - a4.score || compare2(a4.completion, b.completion))) {
+    let cur2 = opt.completion;
+    if (!prev || prev.label != cur2.label || prev.detail != cur2.detail || prev.type != null && cur2.type != null && prev.type != cur2.type || prev.apply != cur2.apply || prev.boost != cur2.boost)
+      result.push(opt);
+    else if (score(opt.completion) > score(prev))
+      result[result.length - 1] = opt;
+    prev = opt.completion;
+  }
+  return result;
+}
+var CompletionDialog = class _CompletionDialog {
+  constructor(options, attrs, tooltip, timestamp, selected, disabled) {
+    this.options = options;
+    this.attrs = attrs;
+    this.tooltip = tooltip;
+    this.timestamp = timestamp;
+    this.selected = selected;
+    this.disabled = disabled;
+  }
+  setSelected(selected, id2) {
+    return selected == this.selected || selected >= this.options.length ? this : new _CompletionDialog(this.options, makeAttrs(id2, selected), this.tooltip, this.timestamp, selected, this.disabled);
+  }
+  static build(active, state, id2, prev, conf, didSetActive) {
+    if (prev && !didSetActive && active.some((s) => s.isPending))
+      return prev.setDisabled();
+    let options = sortOptions(active, state);
+    if (!options.length)
+      return prev && active.some((a4) => a4.isPending) ? prev.setDisabled() : null;
+    let selected = state.facet(completionConfig).selectOnOpen ? 0 : -1;
+    if (prev && prev.selected != selected && prev.selected != -1) {
+      let selectedValue = prev.options[prev.selected].completion;
+      for (let i = 0; i < options.length; i++)
+        if (options[i].completion == selectedValue) {
+          selected = i;
+          break;
+        }
+    }
+    return new _CompletionDialog(options, makeAttrs(id2, selected), {
+      pos: active.reduce((a4, b) => b.hasResult() ? Math.min(a4, b.from) : a4, 1e8),
+      create: createTooltip,
+      above: conf.aboveCursor
+    }, prev ? prev.timestamp : Date.now(), selected, false);
+  }
+  map(changes) {
+    return new _CompletionDialog(this.options, this.attrs, { ...this.tooltip, pos: changes.mapPos(this.tooltip.pos) }, this.timestamp, this.selected, this.disabled);
+  }
+  setDisabled() {
+    return new _CompletionDialog(this.options, this.attrs, this.tooltip, this.timestamp, this.selected, true);
+  }
+};
+var CompletionState = class _CompletionState {
+  constructor(active, id2, open) {
+    this.active = active;
+    this.id = id2;
+    this.open = open;
+  }
+  static start() {
+    return new _CompletionState(none2, "cm-ac-" + Math.floor(Math.random() * 2e6).toString(36), null);
+  }
+  update(tr2) {
+    let { state } = tr2, conf = state.facet(completionConfig);
+    let sources = conf.override || state.languageDataAt("autocomplete", cur(state)).map(asSource);
+    let active = sources.map((source) => {
+      let value = this.active.find((s) => s.source == source) || new ActiveSource(
+        source,
+        this.active.some(
+          (a4) => a4.state != 0
+          /* State.Inactive */
+        ) ? 1 : 0
+        /* State.Inactive */
+      );
+      return value.update(tr2, conf);
+    });
+    if (active.length == this.active.length && active.every((a4, i) => a4 == this.active[i]))
+      active = this.active;
+    let open = this.open, didSet = tr2.effects.some((e) => e.is(setActiveEffect));
+    if (open && tr2.docChanged)
+      open = open.map(tr2.changes);
+    if (tr2.selection || active.some((a4) => a4.hasResult() && tr2.changes.touchesRange(a4.from, a4.to)) || !sameResults(active, this.active) || didSet)
+      open = CompletionDialog.build(active, state, this.id, open, conf, didSet);
+    else if (open && open.disabled && !active.some((a4) => a4.isPending))
+      open = null;
+    if (!open && active.every((a4) => !a4.isPending) && active.some((a4) => a4.hasResult()))
+      active = active.map((a4) => a4.hasResult() ? new ActiveSource(
+        a4.source,
+        0
+        /* State.Inactive */
+      ) : a4);
+    for (let effect of tr2.effects)
+      if (effect.is(setSelectedEffect))
+        open = open && open.setSelected(effect.value, this.id);
+    return active == this.active && open == this.open ? this : new _CompletionState(active, this.id, open);
+  }
+  get tooltip() {
+    return this.open ? this.open.tooltip : null;
+  }
+  get attrs() {
+    return this.open ? this.open.attrs : this.active.length ? baseAttrs : noAttrs2;
+  }
+};
+function sameResults(a4, b) {
+  if (a4 == b)
+    return true;
+  for (let iA = 0, iB = 0; ; ) {
+    while (iA < a4.length && !a4[iA].hasResult())
+      iA++;
+    while (iB < b.length && !b[iB].hasResult())
+      iB++;
+    let endA = iA == a4.length, endB = iB == b.length;
+    if (endA || endB)
+      return endA == endB;
+    if (a4[iA++].result != b[iB++].result)
+      return false;
+  }
+}
+var baseAttrs = {
+  "aria-autocomplete": "list"
+};
+var noAttrs2 = {};
+function makeAttrs(id2, selected) {
+  let result = {
+    "aria-autocomplete": "list",
+    "aria-haspopup": "listbox",
+    "aria-controls": id2
+  };
+  if (selected > -1)
+    result["aria-activedescendant"] = id2 + "-" + selected;
+  return result;
+}
+var none2 = [];
+function getUpdateType(tr2, conf) {
+  if (tr2.isUserEvent("input.complete")) {
+    let completion = tr2.annotation(pickedCompletion);
+    if (completion && conf.activateOnCompletion(completion))
+      return 4 | 8;
+  }
+  let typing = tr2.isUserEvent("input.type");
+  return typing && conf.activateOnTyping ? 4 | 1 : typing ? 1 : tr2.isUserEvent("delete.backward") ? 2 : tr2.selection ? 8 : tr2.docChanged ? 16 : 0;
+}
+var ActiveSource = class _ActiveSource {
+  constructor(source, state, explicit = false) {
+    this.source = source;
+    this.state = state;
+    this.explicit = explicit;
+  }
+  hasResult() {
+    return false;
+  }
+  get isPending() {
+    return this.state == 1;
+  }
+  update(tr2, conf) {
+    let type = getUpdateType(tr2, conf), value = this;
+    if (type & 8 || type & 16 && this.touches(tr2))
+      value = new _ActiveSource(
+        value.source,
+        0
+        /* State.Inactive */
+      );
+    if (type & 4 && value.state == 0)
+      value = new _ActiveSource(
+        this.source,
+        1
+        /* State.Pending */
+      );
+    value = value.updateFor(tr2, type);
+    for (let effect of tr2.effects) {
+      if (effect.is(startCompletionEffect))
+        value = new _ActiveSource(value.source, 1, effect.value);
+      else if (effect.is(closeCompletionEffect))
+        value = new _ActiveSource(
+          value.source,
+          0
+          /* State.Inactive */
+        );
+      else if (effect.is(setActiveEffect)) {
+        for (let active of effect.value)
+          if (active.source == value.source)
+            value = active;
+      }
+    }
+    return value;
+  }
+  updateFor(tr2, type) {
+    return this.map(tr2.changes);
+  }
+  map(changes) {
+    return this;
+  }
+  touches(tr2) {
+    return tr2.changes.touchesRange(cur(tr2.state));
+  }
+};
+var ActiveResult = class _ActiveResult extends ActiveSource {
+  constructor(source, explicit, limit, result, from, to) {
+    super(source, 3, explicit);
+    this.limit = limit;
+    this.result = result;
+    this.from = from;
+    this.to = to;
+  }
+  hasResult() {
+    return true;
+  }
+  updateFor(tr2, type) {
+    var _a2;
+    if (!(type & 3))
+      return this.map(tr2.changes);
+    let result = this.result;
+    if (result.map && !tr2.changes.empty)
+      result = result.map(result, tr2.changes);
+    let from = tr2.changes.mapPos(this.from), to = tr2.changes.mapPos(this.to, 1);
+    let pos = cur(tr2.state);
+    if (pos > to || !result || type & 2 && (cur(tr2.startState) == this.from || pos < this.limit))
+      return new ActiveSource(
+        this.source,
+        type & 4 ? 1 : 0
+        /* State.Inactive */
+      );
+    let limit = tr2.changes.mapPos(this.limit);
+    if (checkValid(result.validFor, tr2.state, from, to))
+      return new _ActiveResult(this.source, this.explicit, limit, result, from, to);
+    if (result.update && (result = result.update(result, from, to, new CompletionContext(tr2.state, pos, false))))
+      return new _ActiveResult(this.source, this.explicit, limit, result, result.from, (_a2 = result.to) !== null && _a2 !== void 0 ? _a2 : cur(tr2.state));
+    return new ActiveSource(this.source, 1, this.explicit);
+  }
+  map(mapping) {
+    if (mapping.empty)
+      return this;
+    let result = this.result.map ? this.result.map(this.result, mapping) : this.result;
+    if (!result)
+      return new ActiveSource(
+        this.source,
+        0
+        /* State.Inactive */
+      );
+    return new _ActiveResult(this.source, this.explicit, mapping.mapPos(this.limit), result, mapping.mapPos(this.from), mapping.mapPos(this.to, 1));
+  }
+  touches(tr2) {
+    return tr2.changes.touchesRange(this.from, this.to);
+  }
+};
+function checkValid(validFor, state, from, to) {
+  if (!validFor)
+    return false;
+  let text = state.sliceDoc(from, to);
+  return typeof validFor == "function" ? validFor(text, from, to, state) : ensureAnchor(validFor, true).test(text);
+}
+var setActiveEffect = /* @__PURE__ */ StateEffect.define({
+  map(sources, mapping) {
+    return sources.map((s) => s.map(mapping));
+  }
+});
+var completionState = /* @__PURE__ */ StateField.define({
+  create() {
+    return CompletionState.start();
+  },
+  update(value, tr2) {
+    return value.update(tr2);
+  },
+  provide: (f) => [
+    showTooltip.from(f, (val) => val.tooltip),
+    EditorView.contentAttributes.from(f, (state) => state.attrs)
+  ]
+});
+function applyCompletion(view2, option) {
+  const apply = option.completion.apply || option.completion.label;
+  let result = view2.state.field(completionState).active.find((a4) => a4.source == option.source);
+  if (!(result instanceof ActiveResult))
+    return false;
+  if (typeof apply == "string")
+    view2.dispatch({
+      ...insertCompletionText(view2.state, apply, result.from, result.to),
+      annotations: pickedCompletion.of(option.completion)
+    });
+  else
+    apply(view2, option.completion, result.from, result.to);
+  return true;
+}
+var createTooltip = /* @__PURE__ */ completionTooltip(completionState, applyCompletion);
+function moveCompletionSelection(forward, by = "option") {
+  return (view2) => {
+    let cState = view2.state.field(completionState, false);
+    if (!cState || !cState.open || cState.open.disabled || Date.now() - cState.open.timestamp < view2.state.facet(completionConfig).interactionDelay)
+      return false;
+    let step = 1, tooltip;
+    if (by == "page" && (tooltip = getTooltip(view2, cState.open.tooltip)))
+      step = Math.max(2, Math.floor(tooltip.dom.offsetHeight / tooltip.dom.querySelector("li").offsetHeight) - 1);
+    let { length } = cState.open.options;
+    let selected = cState.open.selected > -1 ? cState.open.selected + step * (forward ? 1 : -1) : forward ? 0 : length - 1;
+    if (selected < 0)
+      selected = by == "page" ? 0 : length - 1;
+    else if (selected >= length)
+      selected = by == "page" ? length - 1 : 0;
+    view2.dispatch({ effects: setSelectedEffect.of(selected) });
+    return true;
+  };
+}
+var acceptCompletion = (view2) => {
+  let cState = view2.state.field(completionState, false);
+  if (view2.state.readOnly || !cState || !cState.open || cState.open.selected < 0 || cState.open.disabled || Date.now() - cState.open.timestamp < view2.state.facet(completionConfig).interactionDelay)
+    return false;
+  return applyCompletion(view2, cState.open.options[cState.open.selected]);
+};
+var startCompletion = (view2) => {
+  let cState = view2.state.field(completionState, false);
+  if (!cState)
+    return false;
+  view2.dispatch({ effects: startCompletionEffect.of(true) });
+  return true;
+};
+var closeCompletion = (view2) => {
+  let cState = view2.state.field(completionState, false);
+  if (!cState || !cState.active.some(
+    (a4) => a4.state != 0
+    /* State.Inactive */
+  ))
+    return false;
+  view2.dispatch({ effects: closeCompletionEffect.of(null) });
+  return true;
+};
+var RunningQuery = class {
+  constructor(active, context) {
+    this.active = active;
+    this.context = context;
+    this.time = Date.now();
+    this.updates = [];
+    this.done = void 0;
+  }
+};
+var MaxUpdateCount = 50;
+var MinAbortTime = 1e3;
+var completionPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
+  constructor(view2) {
+    this.view = view2;
+    this.debounceUpdate = -1;
+    this.running = [];
+    this.debounceAccept = -1;
+    this.pendingStart = false;
+    this.composing = 0;
+    for (let active of view2.state.field(completionState).active)
+      if (active.isPending)
+        this.startQuery(active);
+  }
+  update(update) {
+    let cState = update.state.field(completionState);
+    let conf = update.state.facet(completionConfig);
+    if (!update.selectionSet && !update.docChanged && update.startState.field(completionState) == cState)
+      return;
+    let doesReset = update.transactions.some((tr2) => {
+      let type = getUpdateType(tr2, conf);
+      return type & 8 || (tr2.selection || tr2.docChanged) && !(type & 3);
+    });
+    for (let i = 0; i < this.running.length; i++) {
+      let query = this.running[i];
+      if (doesReset || query.context.abortOnDocChange && update.docChanged || query.updates.length + update.transactions.length > MaxUpdateCount && Date.now() - query.time > MinAbortTime) {
+        for (let handler of query.context.abortListeners) {
+          try {
+            handler();
+          } catch (e) {
+            logException(this.view.state, e);
+          }
+        }
+        query.context.abortListeners = null;
+        this.running.splice(i--, 1);
+      } else {
+        query.updates.push(...update.transactions);
+      }
+    }
+    if (this.debounceUpdate > -1)
+      clearTimeout(this.debounceUpdate);
+    if (update.transactions.some((tr2) => tr2.effects.some((e) => e.is(startCompletionEffect))))
+      this.pendingStart = true;
+    let delay = this.pendingStart ? 50 : conf.activateOnTypingDelay;
+    this.debounceUpdate = cState.active.some((a4) => a4.isPending && !this.running.some((q2) => q2.active.source == a4.source)) ? setTimeout(() => this.startUpdate(), delay) : -1;
+    if (this.composing != 0)
+      for (let tr2 of update.transactions) {
+        if (tr2.isUserEvent("input.type"))
+          this.composing = 2;
+        else if (this.composing == 2 && tr2.selection)
+          this.composing = 3;
+      }
+  }
+  startUpdate() {
+    this.debounceUpdate = -1;
+    this.pendingStart = false;
+    let { state } = this.view, cState = state.field(completionState);
+    for (let active of cState.active) {
+      if (active.isPending && !this.running.some((r) => r.active.source == active.source))
+        this.startQuery(active);
+    }
+    if (this.running.length && cState.open && cState.open.disabled)
+      this.debounceAccept = setTimeout(() => this.accept(), this.view.state.facet(completionConfig).updateSyncTime);
+  }
+  startQuery(active) {
+    let { state } = this.view, pos = cur(state);
+    let context = new CompletionContext(state, pos, active.explicit, this.view);
+    let pending = new RunningQuery(active, context);
+    this.running.push(pending);
+    Promise.resolve(active.source(context)).then((result) => {
+      if (!pending.context.aborted) {
+        pending.done = result || null;
+        this.scheduleAccept();
+      }
+    }, (err) => {
+      this.view.dispatch({ effects: closeCompletionEffect.of(null) });
+      logException(this.view.state, err);
+    });
+  }
+  scheduleAccept() {
+    if (this.running.every((q2) => q2.done !== void 0))
+      this.accept();
+    else if (this.debounceAccept < 0)
+      this.debounceAccept = setTimeout(() => this.accept(), this.view.state.facet(completionConfig).updateSyncTime);
+  }
+  // For each finished query in this.running, try to create a result
+  // or, if appropriate, restart the query.
+  accept() {
+    var _a2;
+    if (this.debounceAccept > -1)
+      clearTimeout(this.debounceAccept);
+    this.debounceAccept = -1;
+    let updated = [];
+    let conf = this.view.state.facet(completionConfig), cState = this.view.state.field(completionState);
+    for (let i = 0; i < this.running.length; i++) {
+      let query = this.running[i];
+      if (query.done === void 0)
+        continue;
+      this.running.splice(i--, 1);
+      if (query.done) {
+        let pos = cur(query.updates.length ? query.updates[0].startState : this.view.state);
+        let limit = Math.min(pos, query.done.from + (query.active.explicit ? 0 : 1));
+        let active = new ActiveResult(query.active.source, query.active.explicit, limit, query.done, query.done.from, (_a2 = query.done.to) !== null && _a2 !== void 0 ? _a2 : pos);
+        for (let tr2 of query.updates)
+          active = active.update(tr2, conf);
+        if (active.hasResult()) {
+          updated.push(active);
+          continue;
+        }
+      }
+      let current = cState.active.find((a4) => a4.source == query.active.source);
+      if (current && current.isPending) {
+        if (query.done == null) {
+          let active = new ActiveSource(
+            query.active.source,
+            0
+            /* State.Inactive */
+          );
+          for (let tr2 of query.updates)
+            active = active.update(tr2, conf);
+          if (!active.isPending)
+            updated.push(active);
+        } else {
+          this.startQuery(current);
+        }
+      }
+    }
+    if (updated.length || cState.open && cState.open.disabled)
+      this.view.dispatch({ effects: setActiveEffect.of(updated) });
+  }
+}, {
+  eventHandlers: {
+    blur(event) {
+      let state = this.view.state.field(completionState, false);
+      if (state && state.tooltip && this.view.state.facet(completionConfig).closeOnBlur) {
+        let dialog = state.open && getTooltip(this.view, state.open.tooltip);
+        if (!dialog || !dialog.dom.contains(event.relatedTarget))
+          setTimeout(() => this.view.dispatch({ effects: closeCompletionEffect.of(null) }), 10);
+      }
+    },
+    compositionstart() {
+      this.composing = 1;
+    },
+    compositionend() {
+      if (this.composing == 3) {
+        setTimeout(() => this.view.dispatch({ effects: startCompletionEffect.of(false) }), 20);
+      }
+      this.composing = 0;
+    }
+  }
+});
+var windows = typeof navigator == "object" && /* @__PURE__ */ /Win/.test(navigator.platform);
+var commitCharacters = /* @__PURE__ */ Prec.highest(/* @__PURE__ */ EditorView.domEventHandlers({
+  keydown(event, view2) {
+    let field = view2.state.field(completionState, false);
+    if (!field || !field.open || field.open.disabled || field.open.selected < 0 || !event.key || event.key.length > 1 || event.ctrlKey && !(windows && event.altKey) || event.metaKey)
+      return false;
+    let option = field.open.options[field.open.selected];
+    let result = field.active.find((a4) => a4.source == option.source);
+    let commitChars = option.completion.commitCharacters || result.result.commitCharacters;
+    if (commitChars && commitChars.indexOf(event.key) > -1)
+      applyCompletion(view2, option);
+    return false;
+  }
+}));
+var baseTheme3 = /* @__PURE__ */ EditorView.baseTheme({
+  ".cm-tooltip.cm-tooltip-autocomplete": {
+    "& > ul": {
+      fontFamily: "monospace",
+      whiteSpace: "nowrap",
+      overflow: "hidden auto",
+      maxWidth_fallback: "700px",
+      maxWidth: "min(700px, 95vw)",
+      minWidth: "250px",
+      maxHeight: "10em",
+      height: "100%",
+      listStyle: "none",
+      margin: 0,
+      padding: 0,
+      "& > li, & > completion-section": {
+        padding: "1px 3px",
+        lineHeight: 1.2
+      },
+      "& > li": {
+        overflowX: "hidden",
+        textOverflow: "ellipsis",
+        cursor: "pointer"
+      },
+      "& > completion-section": {
+        display: "list-item",
+        borderBottom: "1px solid silver",
+        paddingLeft: "0.5em",
+        opacity: 0.7
+      }
+    }
+  },
+  "&light .cm-tooltip-autocomplete ul li[aria-selected]": {
+    background: "#17c",
+    color: "white"
+  },
+  "&light .cm-tooltip-autocomplete-disabled ul li[aria-selected]": {
+    background: "#777"
+  },
+  "&dark .cm-tooltip-autocomplete ul li[aria-selected]": {
+    background: "#347",
+    color: "white"
+  },
+  "&dark .cm-tooltip-autocomplete-disabled ul li[aria-selected]": {
+    background: "#444"
+  },
+  ".cm-completionListIncompleteTop:before, .cm-completionListIncompleteBottom:after": {
+    content: '"\xB7\xB7\xB7"',
+    opacity: 0.5,
+    display: "block",
+    textAlign: "center",
+    cursor: "pointer"
+  },
+  ".cm-tooltip.cm-completionInfo": {
+    position: "absolute",
+    padding: "3px 9px",
+    width: "max-content",
+    maxWidth: `${400}px`,
+    boxSizing: "border-box",
+    whiteSpace: "pre-line"
+  },
+  ".cm-completionInfo.cm-completionInfo-left": { right: "100%" },
+  ".cm-completionInfo.cm-completionInfo-right": { left: "100%" },
+  ".cm-completionInfo.cm-completionInfo-left-narrow": { right: `${30}px` },
+  ".cm-completionInfo.cm-completionInfo-right-narrow": { left: `${30}px` },
+  "&light .cm-snippetField": { backgroundColor: "#00000022" },
+  "&dark .cm-snippetField": { backgroundColor: "#ffffff22" },
+  ".cm-snippetFieldPosition": {
+    verticalAlign: "text-top",
+    width: 0,
+    height: "1.15em",
+    display: "inline-block",
+    margin: "0 -0.7px -.7em",
+    borderLeft: "1.4px dotted #888"
+  },
+  ".cm-completionMatchedText": {
+    textDecoration: "underline"
+  },
+  ".cm-completionDetail": {
+    marginLeft: "0.5em",
+    fontStyle: "italic"
+  },
+  ".cm-completionIcon": {
+    fontSize: "90%",
+    width: ".8em",
+    display: "inline-block",
+    textAlign: "center",
+    paddingRight: ".6em",
+    opacity: "0.6",
+    boxSizing: "content-box"
+  },
+  ".cm-completionIcon-function, .cm-completionIcon-method": {
+    "&:after": { content: "'\u0192'" }
+  },
+  ".cm-completionIcon-class": {
+    "&:after": { content: "'\u25CB'" }
+  },
+  ".cm-completionIcon-interface": {
+    "&:after": { content: "'\u25CC'" }
+  },
+  ".cm-completionIcon-variable": {
+    "&:after": { content: "'\u{1D465}'" }
+  },
+  ".cm-completionIcon-constant": {
+    "&:after": { content: "'\u{1D436}'" }
+  },
+  ".cm-completionIcon-type": {
+    "&:after": { content: "'\u{1D461}'" }
+  },
+  ".cm-completionIcon-enum": {
+    "&:after": { content: "'\u222A'" }
+  },
+  ".cm-completionIcon-property": {
+    "&:after": { content: "'\u25A1'" }
+  },
+  ".cm-completionIcon-keyword": {
+    "&:after": { content: "'\u{1F511}\uFE0E'" }
+    // Disable emoji rendering
+  },
+  ".cm-completionIcon-namespace": {
+    "&:after": { content: "'\u25A2'" }
+  },
+  ".cm-completionIcon-text": {
+    "&:after": { content: "'abc'", fontSize: "50%", verticalAlign: "middle" }
+  }
+});
+var FieldPos = class {
+  constructor(field, line, from, to) {
+    this.field = field;
+    this.line = line;
+    this.from = from;
+    this.to = to;
+  }
+};
+var FieldRange = class _FieldRange {
+  constructor(field, from, to) {
+    this.field = field;
+    this.from = from;
+    this.to = to;
+  }
+  map(changes) {
+    let from = changes.mapPos(this.from, -1, MapMode.TrackDel);
+    let to = changes.mapPos(this.to, 1, MapMode.TrackDel);
+    return from == null || to == null ? null : new _FieldRange(this.field, from, to);
+  }
+};
+var Snippet = class _Snippet {
+  constructor(lines, fieldPositions) {
+    this.lines = lines;
+    this.fieldPositions = fieldPositions;
+  }
+  instantiate(state, pos) {
+    let text = [], lineStart = [pos];
+    let lineObj = state.doc.lineAt(pos), baseIndent = /^\s*/.exec(lineObj.text)[0];
+    for (let line of this.lines) {
+      if (text.length) {
+        let indent2 = baseIndent, tabs = /^\t*/.exec(line)[0].length;
+        for (let i = 0; i < tabs; i++)
+          indent2 += state.facet(indentUnit);
+        lineStart.push(pos + indent2.length - tabs);
+        line = indent2 + line.slice(tabs);
+      }
+      text.push(line);
+      pos += line.length + 1;
+    }
+    let ranges = this.fieldPositions.map((pos2) => new FieldRange(pos2.field, lineStart[pos2.line] + pos2.from, lineStart[pos2.line] + pos2.to));
+    return { text, ranges };
+  }
+  static parse(template) {
+    let fields = [];
+    let lines = [], positions = [], m;
+    for (let line of template.split(/\r\n?|\n/)) {
+      while (m = /[#$]\{(?:(\d+)(?::([^{}]*))?|((?:\\[{}]|[^{}])*))\}/.exec(line)) {
+        let seq = m[1] ? +m[1] : null, rawName = m[2] || m[3] || "", found = -1;
+        if (seq === 0)
+          seq = 1e9;
+        let name2 = rawName.replace(/\\[{}]/g, (m2) => m2[1]);
+        for (let i = 0; i < fields.length; i++) {
+          if (seq != null ? fields[i].seq == seq : name2 ? fields[i].name == name2 : false)
+            found = i;
+        }
+        if (found < 0) {
+          let i = 0;
+          while (i < fields.length && (seq == null || fields[i].seq != null && fields[i].seq < seq))
+            i++;
+          fields.splice(i, 0, { seq, name: name2 });
+          found = i;
+          for (let pos of positions)
+            if (pos.field >= found)
+              pos.field++;
+        }
+        for (let pos of positions)
+          if (pos.line == lines.length && pos.from > m.index) {
+            let snip = m[2] ? 3 + (m[1] || "").length : 2;
+            pos.from -= snip;
+            pos.to -= snip;
+          }
+        positions.push(new FieldPos(found, lines.length, m.index, m.index + name2.length));
+        line = line.slice(0, m.index) + rawName + line.slice(m.index + m[0].length);
+      }
+      line = line.replace(/\\([{}])/g, (_2, brace, index) => {
+        for (let pos of positions)
+          if (pos.line == lines.length && pos.from > index) {
+            pos.from--;
+            pos.to--;
+          }
+        return brace;
+      });
+      lines.push(line);
+    }
+    return new _Snippet(lines, positions);
+  }
+};
+var fieldMarker = /* @__PURE__ */ Decoration.widget({ widget: /* @__PURE__ */ new class extends WidgetType {
+  toDOM() {
+    let span = document.createElement("span");
+    span.className = "cm-snippetFieldPosition";
+    return span;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}() });
+var fieldRange = /* @__PURE__ */ Decoration.mark({ class: "cm-snippetField" });
+var ActiveSnippet = class _ActiveSnippet {
+  constructor(ranges, active) {
+    this.ranges = ranges;
+    this.active = active;
+    this.deco = Decoration.set(ranges.map((r) => (r.from == r.to ? fieldMarker : fieldRange).range(r.from, r.to)), true);
+  }
+  map(changes) {
+    let ranges = [];
+    for (let r of this.ranges) {
+      let mapped = r.map(changes);
+      if (!mapped)
+        return null;
+      ranges.push(mapped);
+    }
+    return new _ActiveSnippet(ranges, this.active);
+  }
+  selectionInsideField(sel) {
+    return sel.ranges.every((range) => this.ranges.some((r) => r.field == this.active && r.from <= range.from && r.to >= range.to));
+  }
+};
+var setActive = /* @__PURE__ */ StateEffect.define({
+  map(value, changes) {
+    return value && value.map(changes);
+  }
+});
+var moveToField = /* @__PURE__ */ StateEffect.define();
+var snippetState = /* @__PURE__ */ StateField.define({
+  create() {
+    return null;
+  },
+  update(value, tr2) {
+    for (let effect of tr2.effects) {
+      if (effect.is(setActive))
+        return effect.value;
+      if (effect.is(moveToField) && value)
+        return new ActiveSnippet(value.ranges, effect.value);
+    }
+    if (value && tr2.docChanged)
+      value = value.map(tr2.changes);
+    if (value && tr2.selection && !value.selectionInsideField(tr2.selection))
+      value = null;
+    return value;
+  },
+  provide: (f) => EditorView.decorations.from(f, (val) => val ? val.deco : Decoration.none)
+});
+function fieldSelection(ranges, field) {
+  return EditorSelection.create(ranges.filter((r) => r.field == field).map((r) => EditorSelection.range(r.from, r.to)));
+}
+function snippet(template) {
+  let snippet2 = Snippet.parse(template);
+  return (editor, completion, from, to) => {
+    let { text, ranges } = snippet2.instantiate(editor.state, from);
+    let { main } = editor.state.selection;
+    let spec = {
+      changes: { from, to: to == main.from ? main.to : to, insert: Text.of(text) },
+      scrollIntoView: true,
+      annotations: completion ? [pickedCompletion.of(completion), Transaction.userEvent.of("input.complete")] : void 0
+    };
+    if (ranges.length)
+      spec.selection = fieldSelection(ranges, 0);
+    if (ranges.some((r) => r.field > 0)) {
+      let active = new ActiveSnippet(ranges, 0);
+      let effects = spec.effects = [setActive.of(active)];
+      if (editor.state.field(snippetState, false) === void 0)
+        effects.push(StateEffect.appendConfig.of([snippetState, addSnippetKeymap, snippetPointerHandler, baseTheme3]));
+    }
+    editor.dispatch(editor.state.update(spec));
+  };
+}
+function moveField(dir) {
+  return ({ state, dispatch }) => {
+    let active = state.field(snippetState, false);
+    if (!active || dir < 0 && active.active == 0)
+      return false;
+    let next = active.active + dir, last2 = dir > 0 && !active.ranges.some((r) => r.field == next + dir);
+    dispatch(state.update({
+      selection: fieldSelection(active.ranges, next),
+      effects: setActive.of(last2 ? null : new ActiveSnippet(active.ranges, next)),
+      scrollIntoView: true
+    }));
+    return true;
+  };
+}
+var clearSnippet = ({ state, dispatch }) => {
+  let active = state.field(snippetState, false);
+  if (!active)
+    return false;
+  dispatch(state.update({ effects: setActive.of(null) }));
+  return true;
+};
+var nextSnippetField = /* @__PURE__ */ moveField(1);
+var prevSnippetField = /* @__PURE__ */ moveField(-1);
+var defaultSnippetKeymap = [
+  { key: "Tab", run: nextSnippetField, shift: prevSnippetField },
+  { key: "Escape", run: clearSnippet }
+];
+var snippetKeymap = /* @__PURE__ */ Facet.define({
+  combine(maps) {
+    return maps.length ? maps[0] : defaultSnippetKeymap;
+  }
+});
+var addSnippetKeymap = /* @__PURE__ */ Prec.highest(/* @__PURE__ */ keymap.compute([snippetKeymap], (state) => state.facet(snippetKeymap)));
+function snippetCompletion(template, completion) {
+  return { ...completion, apply: snippet(template) };
+}
+var snippetPointerHandler = /* @__PURE__ */ EditorView.domEventHandlers({
+  mousedown(event, view2) {
+    let active = view2.state.field(snippetState, false), pos;
+    if (!active || (pos = view2.posAtCoords({ x: event.clientX, y: event.clientY })) == null)
+      return false;
+    let match = active.ranges.find((r) => r.from <= pos && r.to >= pos);
+    if (!match || match.field == active.active)
+      return false;
+    view2.dispatch({
+      selection: fieldSelection(active.ranges, match.field),
+      effects: setActive.of(active.ranges.some((r) => r.field > match.field) ? new ActiveSnippet(active.ranges, match.field) : null),
+      scrollIntoView: true
+    });
+    return true;
+  }
+});
+var defaults2 = {
+  brackets: ["(", "[", "{", "'", '"'],
+  before: ")]}:;>",
+  stringPrefixes: []
+};
+var closeBracketEffect = /* @__PURE__ */ StateEffect.define({
+  map(value, mapping) {
+    let mapped = mapping.mapPos(value, -1, MapMode.TrackAfter);
+    return mapped == null ? void 0 : mapped;
+  }
+});
+var closedBracket = /* @__PURE__ */ new class extends RangeValue {
+}();
+closedBracket.startSide = 1;
+closedBracket.endSide = -1;
+var bracketState = /* @__PURE__ */ StateField.define({
+  create() {
+    return RangeSet.empty;
+  },
+  update(value, tr2) {
+    value = value.map(tr2.changes);
+    if (tr2.selection) {
+      let line = tr2.state.doc.lineAt(tr2.selection.main.head);
+      value = value.update({ filter: (from) => from >= line.from && from <= line.to });
+    }
+    for (let effect of tr2.effects)
+      if (effect.is(closeBracketEffect))
+        value = value.update({ add: [closedBracket.range(effect.value, effect.value + 1)] });
+    return value;
+  }
+});
+function closeBrackets() {
+  return [inputHandler2, bracketState];
+}
+var definedClosing = "()[]{}<>\xAB\xBB\xBB\xAB\uFF3B\uFF3D\uFF5B\uFF5D";
+function closing(ch) {
+  for (let i = 0; i < definedClosing.length; i += 2)
+    if (definedClosing.charCodeAt(i) == ch)
+      return definedClosing.charAt(i + 1);
+  return fromCodePoint(ch < 128 ? ch : ch + 1);
+}
+function config(state, pos) {
+  return state.languageDataAt("closeBrackets", pos)[0] || defaults2;
+}
+var android = typeof navigator == "object" && /* @__PURE__ */ /Android\b/.test(navigator.userAgent);
+var inputHandler2 = /* @__PURE__ */ EditorView.inputHandler.of((view2, from, to, insert2) => {
+  if ((android ? view2.composing : view2.compositionStarted) || view2.state.readOnly)
+    return false;
+  let sel = view2.state.selection.main;
+  if (insert2.length > 2 || insert2.length == 2 && codePointSize2(codePointAt2(insert2, 0)) == 1 || from != sel.from || to != sel.to)
+    return false;
+  let tr2 = insertBracket(view2.state, insert2);
+  if (!tr2)
+    return false;
+  view2.dispatch(tr2);
+  return true;
+});
+var deleteBracketPair = ({ state, dispatch }) => {
+  if (state.readOnly)
+    return false;
+  let conf = config(state, state.selection.main.head);
+  let tokens = conf.brackets || defaults2.brackets;
+  let dont = null, changes = state.changeByRange((range) => {
+    if (range.empty) {
+      let before = prevChar(state.doc, range.head);
+      for (let token of tokens) {
+        if (token == before && nextChar(state.doc, range.head) == closing(codePointAt2(token, 0)))
+          return {
+            changes: { from: range.head - token.length, to: range.head + token.length },
+            range: EditorSelection.cursor(range.head - token.length)
+          };
+      }
+    }
+    return { range: dont = range };
+  });
+  if (!dont)
+    dispatch(state.update(changes, { scrollIntoView: true, userEvent: "delete.backward" }));
+  return !dont;
+};
+var closeBracketsKeymap = [
+  { key: "Backspace", run: deleteBracketPair }
+];
+function insertBracket(state, bracket2) {
+  let conf = config(state, state.selection.main.head);
+  let tokens = conf.brackets || defaults2.brackets;
+  for (let tok of tokens) {
+    let closed = closing(codePointAt2(tok, 0));
+    if (bracket2 == tok)
+      return closed == tok ? handleSame(state, tok, tokens.indexOf(tok + tok + tok) > -1, conf) : handleOpen(state, tok, closed, conf.before || defaults2.before);
+    if (bracket2 == closed && closedBracketAt(state, state.selection.main.from))
+      return handleClose(state, tok, closed);
+  }
+  return null;
+}
+function closedBracketAt(state, pos) {
+  let found = false;
+  state.field(bracketState).between(0, state.doc.length, (from) => {
+    if (from == pos)
+      found = true;
+  });
+  return found;
+}
+function nextChar(doc3, pos) {
+  let next = doc3.sliceString(pos, pos + 2);
+  return next.slice(0, codePointSize2(codePointAt2(next, 0)));
+}
+function prevChar(doc3, pos) {
+  let prev = doc3.sliceString(pos - 2, pos);
+  return codePointSize2(codePointAt2(prev, 0)) == prev.length ? prev : prev.slice(1);
+}
+function handleOpen(state, open, close, closeBefore) {
+  let dont = null, changes = state.changeByRange((range) => {
+    if (!range.empty)
+      return {
+        changes: [{ insert: open, from: range.from }, { insert: close, from: range.to }],
+        effects: closeBracketEffect.of(range.to + open.length),
+        range: EditorSelection.range(range.anchor + open.length, range.head + open.length)
+      };
+    let next = nextChar(state.doc, range.head);
+    if (!next || /\s/.test(next) || closeBefore.indexOf(next) > -1)
+      return {
+        changes: { insert: open + close, from: range.head },
+        effects: closeBracketEffect.of(range.head + open.length),
+        range: EditorSelection.cursor(range.head + open.length)
+      };
+    return { range: dont = range };
+  });
+  return dont ? null : state.update(changes, {
+    scrollIntoView: true,
+    userEvent: "input.type"
+  });
+}
+function handleClose(state, _open, close) {
+  let dont = null, changes = state.changeByRange((range) => {
+    if (range.empty && nextChar(state.doc, range.head) == close)
+      return {
+        changes: { from: range.head, to: range.head + close.length, insert: close },
+        range: EditorSelection.cursor(range.head + close.length)
+      };
+    return dont = { range };
+  });
+  return dont ? null : state.update(changes, {
+    scrollIntoView: true,
+    userEvent: "input.type"
+  });
+}
+function handleSame(state, token, allowTriple, config2) {
+  let stringPrefixes = config2.stringPrefixes || defaults2.stringPrefixes;
+  let dont = null, changes = state.changeByRange((range) => {
+    if (!range.empty)
+      return {
+        changes: [{ insert: token, from: range.from }, { insert: token, from: range.to }],
+        effects: closeBracketEffect.of(range.to + token.length),
+        range: EditorSelection.range(range.anchor + token.length, range.head + token.length)
+      };
+    let pos = range.head, next = nextChar(state.doc, pos), start2;
+    if (next == token) {
+      if (nodeStart(state, pos)) {
+        return {
+          changes: { insert: token + token, from: pos },
+          effects: closeBracketEffect.of(pos + token.length),
+          range: EditorSelection.cursor(pos + token.length)
+        };
+      } else if (closedBracketAt(state, pos)) {
+        let isTriple = allowTriple && state.sliceDoc(pos, pos + token.length * 3) == token + token + token;
+        let content3 = isTriple ? token + token + token : token;
+        return {
+          changes: { from: pos, to: pos + content3.length, insert: content3 },
+          range: EditorSelection.cursor(pos + content3.length)
+        };
+      }
+    } else if (allowTriple && state.sliceDoc(pos - 2 * token.length, pos) == token + token && (start2 = canStartStringAt(state, pos - 2 * token.length, stringPrefixes)) > -1 && nodeStart(state, start2)) {
+      return {
+        changes: { insert: token + token + token + token, from: pos },
+        effects: closeBracketEffect.of(pos + token.length),
+        range: EditorSelection.cursor(pos + token.length)
+      };
+    } else if (state.charCategorizer(pos)(next) != CharCategory.Word) {
+      if (canStartStringAt(state, pos, stringPrefixes) > -1 && !probablyInString(state, pos, token, stringPrefixes))
+        return {
+          changes: { insert: token + token, from: pos },
+          effects: closeBracketEffect.of(pos + token.length),
+          range: EditorSelection.cursor(pos + token.length)
+        };
+    }
+    return { range: dont = range };
+  });
+  return dont ? null : state.update(changes, {
+    scrollIntoView: true,
+    userEvent: "input.type"
+  });
+}
+function nodeStart(state, pos) {
+  let tree = syntaxTree(state).resolveInner(pos + 1);
+  return tree.parent && tree.from == pos;
+}
+function probablyInString(state, pos, quoteToken, prefixes) {
+  let node2 = syntaxTree(state).resolveInner(pos, -1);
+  let maxPrefix = prefixes.reduce((m, p) => Math.max(m, p.length), 0);
+  for (let i = 0; i < 5; i++) {
+    let start2 = state.sliceDoc(node2.from, Math.min(node2.to, node2.from + quoteToken.length + maxPrefix));
+    let quotePos = start2.indexOf(quoteToken);
+    if (!quotePos || quotePos > -1 && prefixes.indexOf(start2.slice(0, quotePos)) > -1) {
+      let first = node2.firstChild;
+      while (first && first.from == node2.from && first.to - first.from > quoteToken.length + quotePos) {
+        if (state.sliceDoc(first.to - quoteToken.length, first.to) == quoteToken)
+          return false;
+        first = first.firstChild;
+      }
+      return true;
+    }
+    let parent = node2.to == pos && node2.parent;
+    if (!parent)
+      break;
+    node2 = parent;
+  }
+  return false;
+}
+function canStartStringAt(state, pos, prefixes) {
+  let charCat = state.charCategorizer(pos);
+  if (charCat(state.sliceDoc(pos - 1, pos)) != CharCategory.Word)
+    return pos;
+  for (let prefix of prefixes) {
+    let start2 = pos - prefix.length;
+    if (state.sliceDoc(start2, pos) == prefix && charCat(state.sliceDoc(start2 - 1, start2)) != CharCategory.Word)
+      return start2;
+  }
+  return -1;
+}
+function autocompletion(config2 = {}) {
+  return [
+    commitCharacters,
+    completionState,
+    completionConfig.of(config2),
+    completionPlugin,
+    completionKeymapExt,
+    baseTheme3
+  ];
+}
+var completionKeymap = [
+  { key: "Ctrl-Space", run: startCompletion },
+  { mac: "Alt-`", run: startCompletion },
+  { mac: "Alt-i", run: startCompletion },
+  { key: "Escape", run: closeCompletion },
+  { key: "ArrowDown", run: /* @__PURE__ */ moveCompletionSelection(true) },
+  { key: "ArrowUp", run: /* @__PURE__ */ moveCompletionSelection(false) },
+  { key: "PageDown", run: /* @__PURE__ */ moveCompletionSelection(true, "page") },
+  { key: "PageUp", run: /* @__PURE__ */ moveCompletionSelection(false, "page") },
+  { key: "Enter", run: acceptCompletion }
+];
+var completionKeymapExt = /* @__PURE__ */ Prec.highest(/* @__PURE__ */ keymap.computeN([completionConfig], (state) => state.facet(completionConfig).defaultKeymap ? [completionKeymap] : []));
+
 // node_modules/@codemirror/commands/dist/index.js
 var toggleComment = (target) => {
   let { state } = target, line = state.doc.lineAt(state.selection.main.from), config2 = getConfig(target.state, line.from);
@@ -19083,7 +20900,7 @@ var HistEvent = class _HistEvent {
   // transaction needs to be converted to an item. Returns null when
   // there are no changes or effects in the transaction.
   static fromTransaction(tr2, selection2) {
-    let effects = none2;
+    let effects = none3;
     for (let invert of tr2.startState.facet(invertedEffects)) {
       let result = invert(tr2);
       if (result.length)
@@ -19091,10 +20908,10 @@ var HistEvent = class _HistEvent {
     }
     if (!effects.length && tr2.changes.empty)
       return null;
-    return new _HistEvent(tr2.changes.invert(tr2.startState.doc), effects, void 0, selection2 || tr2.startState.selection, none2);
+    return new _HistEvent(tr2.changes.invert(tr2.startState.doc), effects, void 0, selection2 || tr2.startState.selection, none3);
   }
   static selection(selections) {
-    return new _HistEvent(void 0, none2, void 0, void 0, selections);
+    return new _HistEvent(void 0, none3, void 0, void 0, selections);
   }
 };
 function updateBranch(branch, to, maxLen, newEvent) {
@@ -19121,7 +20938,7 @@ function eqSelectionShape(a4, b) {
 function conc(a4, b) {
   return !a4.length ? b : !b.length ? a4 : a4.concat(b);
 }
-var none2 = [];
+var none3 = [];
 var MaxSelectionsPerEvent = 200;
 function addSelection(branch, selection2) {
   if (!branch.length) {
@@ -19144,7 +20961,7 @@ function popSelection(branch) {
 function addMappingToBranch(branch, mapping) {
   if (!branch.length)
     return branch;
-  let length = branch.length, selections = none2;
+  let length = branch.length, selections = none3;
   while (length) {
     let event = mapEvent(branch[length - 1], mapping, selections);
     if (event.changes && !event.changes.empty || event.effects.length) {
@@ -19157,10 +20974,10 @@ function addMappingToBranch(branch, mapping) {
       selections = event.selectionsAfter;
     }
   }
-  return selections.length ? [HistEvent.selection(selections)] : none2;
+  return selections.length ? [HistEvent.selection(selections)] : none3;
 }
 function mapEvent(event, mapping, extraSelections) {
-  let selections = conc(event.selectionsAfter.length ? event.selectionsAfter.map((s) => s.map(mapping)) : none2, extraSelections);
+  let selections = conc(event.selectionsAfter.length ? event.selectionsAfter.map((s) => s.map(mapping)) : none3, extraSelections);
   if (!event.changes)
     return HistEvent.selection(selections);
   let mappedChanges = event.changes.map(mapping), before = mapping.mapDesc(event.changes, true);
@@ -19182,14 +20999,14 @@ var HistoryState = class _HistoryState {
     let done = this.done, lastEvent = done[done.length - 1];
     if (lastEvent && lastEvent.changes && !lastEvent.changes.empty && event.changes && (!userEvent || joinableUserEvent.test(userEvent)) && (!lastEvent.selectionsAfter.length && time - this.prevTime < config2.newGroupDelay && config2.joinToEvent(tr2, isAdjacent(lastEvent.changes, event.changes)) || // For compose (but not compose.start) events, always join with previous event
     userEvent == "input.type.compose")) {
-      done = updateBranch(done, done.length - 1, config2.minDepth, new HistEvent(event.changes.compose(lastEvent.changes), conc(StateEffect.mapEffects(event.effects, lastEvent.changes), lastEvent.effects), lastEvent.mapped, lastEvent.startSelection, none2));
+      done = updateBranch(done, done.length - 1, config2.minDepth, new HistEvent(event.changes.compose(lastEvent.changes), conc(StateEffect.mapEffects(event.effects, lastEvent.changes), lastEvent.effects), lastEvent.mapped, lastEvent.startSelection, none3));
     } else {
       done = updateBranch(done, done.length, config2.minDepth, event);
     }
-    return new _HistoryState(done, none2, time, userEvent);
+    return new _HistoryState(done, none3, time, userEvent);
   }
   addSelection(selection2, time, userEvent, newGroupDelay) {
-    let last2 = this.done.length ? this.done[this.done.length - 1].selectionsAfter : none2;
+    let last2 = this.done.length ? this.done[this.done.length - 1].selectionsAfter : none3;
     if (last2.length > 0 && time - this.prevTime < newGroupDelay && userEvent == this.prevUserEvent && userEvent && /^select($|\.)/.test(userEvent) && eqSelectionShape(last2[last2.length - 1], selection2))
       return this;
     return new _HistoryState(addSelection(this.done, selection2), this.undone, time, userEvent);
@@ -19212,7 +21029,7 @@ var HistoryState = class _HistoryState {
     } else if (!event.changes) {
       return null;
     } else {
-      let rest = branch.length == 1 ? none2 : branch.slice(0, branch.length - 1);
+      let rest = branch.length == 1 ? none3 : branch.slice(0, branch.length - 1);
       if (event.mapped)
         rest = addMappingToBranch(rest, event.mapped);
       return state.update({
@@ -19227,7 +21044,7 @@ var HistoryState = class _HistoryState {
     }
   }
 };
-HistoryState.empty = /* @__PURE__ */ new HistoryState(none2, none2);
+HistoryState.empty = /* @__PURE__ */ new HistoryState(none3, none3);
 var historyKeymap = [
   { key: "Mod-z", run: undo, preventDefault: true },
   { key: "Mod-y", mac: "Mod-Shift-z", run: redo, preventDefault: true },
@@ -20960,7 +22777,7 @@ function announceMatch(view2, { from, to }) {
   }
   return EditorView.announce.of(`${view2.state.phrase("current match")}. ${text} ${view2.state.phrase("on line")} ${line.number}.`);
 }
-var baseTheme3 = /* @__PURE__ */ EditorView.baseTheme({
+var baseTheme4 = /* @__PURE__ */ EditorView.baseTheme({
   ".cm-panel.cm-search": {
     padding: "2px 6px 4px",
     position: "relative",
@@ -20993,1825 +22810,8 @@ var baseTheme3 = /* @__PURE__ */ EditorView.baseTheme({
 var searchExtensions = [
   searchState,
   /* @__PURE__ */ Prec.low(searchHighlighter),
-  baseTheme3
+  baseTheme4
 ];
-
-// node_modules/@codemirror/autocomplete/dist/index.js
-var CompletionContext = class {
-  /**
-  Create a new completion context. (Mostly useful for testing
-  completion sources—in the editor, the extension will create
-  these for you.)
-  */
-  constructor(state, pos, explicit, view2) {
-    this.state = state;
-    this.pos = pos;
-    this.explicit = explicit;
-    this.view = view2;
-    this.abortListeners = [];
-    this.abortOnDocChange = false;
-  }
-  /**
-  Get the extent, content, and (if there is a token) type of the
-  token before `this.pos`.
-  */
-  tokenBefore(types2) {
-    let token = syntaxTree(this.state).resolveInner(this.pos, -1);
-    while (token && types2.indexOf(token.name) < 0)
-      token = token.parent;
-    return token ? {
-      from: token.from,
-      to: this.pos,
-      text: this.state.sliceDoc(token.from, this.pos),
-      type: token.type
-    } : null;
-  }
-  /**
-  Get the match of the given expression directly before the
-  cursor.
-  */
-  matchBefore(expr) {
-    let line = this.state.doc.lineAt(this.pos);
-    let start2 = Math.max(line.from, this.pos - 250);
-    let str = line.text.slice(start2 - line.from, this.pos - line.from);
-    let found = str.search(ensureAnchor(expr, false));
-    return found < 0 ? null : { from: start2 + found, to: this.pos, text: str.slice(found) };
-  }
-  /**
-  Yields true when the query has been aborted. Can be useful in
-  asynchronous queries to avoid doing work that will be ignored.
-  */
-  get aborted() {
-    return this.abortListeners == null;
-  }
-  /**
-  Allows you to register abort handlers, which will be called when
-  the query is
-  [aborted](https://codemirror.net/6/docs/ref/#autocomplete.CompletionContext.aborted).
-  
-  By default, running queries will not be aborted for regular
-  typing or backspacing, on the assumption that they are likely to
-  return a result with a
-  [`validFor`](https://codemirror.net/6/docs/ref/#autocomplete.CompletionResult.validFor) field that
-  allows the result to be used after all. Passing `onDocChange:
-  true` will cause this query to be aborted for any document
-  change.
-  */
-  addEventListener(type, listener, options) {
-    if (type == "abort" && this.abortListeners) {
-      this.abortListeners.push(listener);
-      if (options && options.onDocChange)
-        this.abortOnDocChange = true;
-    }
-  }
-};
-function toSet(chars) {
-  let flat = Object.keys(chars).join("");
-  let words = /\w/.test(flat);
-  if (words)
-    flat = flat.replace(/\w/g, "");
-  return `[${words ? "\\w" : ""}${flat.replace(/[^\w\s]/g, "\\$&")}]`;
-}
-function prefixMatch(options) {
-  let first = /* @__PURE__ */ Object.create(null), rest = /* @__PURE__ */ Object.create(null);
-  for (let { label } of options) {
-    first[label[0]] = true;
-    for (let i = 1; i < label.length; i++)
-      rest[label[i]] = true;
-  }
-  let source = toSet(first) + toSet(rest) + "*$";
-  return [new RegExp("^" + source), new RegExp(source)];
-}
-function completeFromList(list) {
-  let options = list.map((o) => typeof o == "string" ? { label: o } : o);
-  let [validFor, match] = options.every((o) => /^\w+$/.test(o.label)) ? [/\w*$/, /\w+$/] : prefixMatch(options);
-  return (context) => {
-    let token = context.matchBefore(match);
-    return token || context.explicit ? { from: token ? token.from : context.pos, options, validFor } : null;
-  };
-}
-function ifNotIn(nodes, source) {
-  return (context) => {
-    for (let pos = syntaxTree(context.state).resolveInner(context.pos, -1); pos; pos = pos.parent) {
-      if (nodes.indexOf(pos.name) > -1)
-        return null;
-      if (pos.type.isTop)
-        break;
-    }
-    return source(context);
-  };
-}
-var Option2 = class {
-  constructor(completion, source, match, score2) {
-    this.completion = completion;
-    this.source = source;
-    this.match = match;
-    this.score = score2;
-  }
-};
-function cur(state) {
-  return state.selection.main.from;
-}
-function ensureAnchor(expr, start2) {
-  var _a2;
-  let { source } = expr;
-  let addStart = start2 && source[0] != "^", addEnd = source[source.length - 1] != "$";
-  if (!addStart && !addEnd)
-    return expr;
-  return new RegExp(`${addStart ? "^" : ""}(?:${source})${addEnd ? "$" : ""}`, (_a2 = expr.flags) !== null && _a2 !== void 0 ? _a2 : expr.ignoreCase ? "i" : "");
-}
-var pickedCompletion = /* @__PURE__ */ Annotation.define();
-function insertCompletionText(state, text, from, to) {
-  let { main } = state.selection, fromOff = from - main.from, toOff = to - main.from;
-  return {
-    ...state.changeByRange((range) => {
-      if (range != main && from != to && state.sliceDoc(range.from + fromOff, range.from + toOff) != state.sliceDoc(from, to))
-        return { range };
-      let lines = state.toText(text);
-      return {
-        changes: { from: range.from + fromOff, to: to == main.from ? range.to : range.from + toOff, insert: lines },
-        range: EditorSelection.cursor(range.from + fromOff + lines.length)
-      };
-    }),
-    scrollIntoView: true,
-    userEvent: "input.complete"
-  };
-}
-var SourceCache = /* @__PURE__ */ new WeakMap();
-function asSource(source) {
-  if (!Array.isArray(source))
-    return source;
-  let known = SourceCache.get(source);
-  if (!known)
-    SourceCache.set(source, known = completeFromList(source));
-  return known;
-}
-var startCompletionEffect = /* @__PURE__ */ StateEffect.define();
-var closeCompletionEffect = /* @__PURE__ */ StateEffect.define();
-var FuzzyMatcher = class {
-  constructor(pattern) {
-    this.pattern = pattern;
-    this.chars = [];
-    this.folded = [];
-    this.any = [];
-    this.precise = [];
-    this.byWord = [];
-    this.score = 0;
-    this.matched = [];
-    for (let p = 0; p < pattern.length; ) {
-      let char = codePointAt2(pattern, p), size = codePointSize2(char);
-      this.chars.push(char);
-      let part = pattern.slice(p, p + size), upper = part.toUpperCase();
-      this.folded.push(codePointAt2(upper == part ? part.toLowerCase() : upper, 0));
-      p += size;
-    }
-    this.astral = pattern.length != this.chars.length;
-  }
-  ret(score2, matched) {
-    this.score = score2;
-    this.matched = matched;
-    return this;
-  }
-  // Matches a given word (completion) against the pattern (input).
-  // Will return a boolean indicating whether there was a match and,
-  // on success, set `this.score` to the score, `this.matched` to an
-  // array of `from, to` pairs indicating the matched parts of `word`.
-  //
-  // The score is a number that is more negative the worse the match
-  // is. See `Penalty` above.
-  match(word) {
-    if (this.pattern.length == 0)
-      return this.ret(-100, []);
-    if (word.length < this.pattern.length)
-      return null;
-    let { chars, folded, any, precise, byWord } = this;
-    if (chars.length == 1) {
-      let first = codePointAt2(word, 0), firstSize = codePointSize2(first);
-      let score2 = firstSize == word.length ? 0 : -100;
-      if (first == chars[0]) ;
-      else if (first == folded[0])
-        score2 += -200;
-      else
-        return null;
-      return this.ret(score2, [0, firstSize]);
-    }
-    let direct = word.indexOf(this.pattern);
-    if (direct == 0)
-      return this.ret(word.length == this.pattern.length ? 0 : -100, [0, this.pattern.length]);
-    let len = chars.length, anyTo = 0;
-    if (direct < 0) {
-      for (let i = 0, e = Math.min(word.length, 200); i < e && anyTo < len; ) {
-        let next = codePointAt2(word, i);
-        if (next == chars[anyTo] || next == folded[anyTo])
-          any[anyTo++] = i;
-        i += codePointSize2(next);
-      }
-      if (anyTo < len)
-        return null;
-    }
-    let preciseTo = 0;
-    let byWordTo = 0, byWordFolded = false;
-    let adjacentTo = 0, adjacentStart = -1, adjacentEnd = -1;
-    let hasLower = /[a-z]/.test(word), wordAdjacent = true;
-    for (let i = 0, e = Math.min(word.length, 200), prevType = 0; i < e && byWordTo < len; ) {
-      let next = codePointAt2(word, i);
-      if (direct < 0) {
-        if (preciseTo < len && next == chars[preciseTo])
-          precise[preciseTo++] = i;
-        if (adjacentTo < len) {
-          if (next == chars[adjacentTo] || next == folded[adjacentTo]) {
-            if (adjacentTo == 0)
-              adjacentStart = i;
-            adjacentEnd = i + 1;
-            adjacentTo++;
-          } else {
-            adjacentTo = 0;
-          }
-        }
-      }
-      let ch, type = next < 255 ? next >= 48 && next <= 57 || next >= 97 && next <= 122 ? 2 : next >= 65 && next <= 90 ? 1 : 0 : (ch = fromCodePoint(next)) != ch.toLowerCase() ? 1 : ch != ch.toUpperCase() ? 2 : 0;
-      if (!i || type == 1 && hasLower || prevType == 0 && type != 0) {
-        if (chars[byWordTo] == next || folded[byWordTo] == next && (byWordFolded = true))
-          byWord[byWordTo++] = i;
-        else if (byWord.length)
-          wordAdjacent = false;
-      }
-      prevType = type;
-      i += codePointSize2(next);
-    }
-    if (byWordTo == len && byWord[0] == 0 && wordAdjacent)
-      return this.result(-100 + (byWordFolded ? -200 : 0), byWord, word);
-    if (adjacentTo == len && adjacentStart == 0)
-      return this.ret(-200 - word.length + (adjacentEnd == word.length ? 0 : -100), [0, adjacentEnd]);
-    if (direct > -1)
-      return this.ret(-700 - word.length, [direct, direct + this.pattern.length]);
-    if (adjacentTo == len)
-      return this.ret(-200 + -700 - word.length, [adjacentStart, adjacentEnd]);
-    if (byWordTo == len)
-      return this.result(-100 + (byWordFolded ? -200 : 0) + -700 + (wordAdjacent ? 0 : -1100), byWord, word);
-    return chars.length == 2 ? null : this.result((any[0] ? -700 : 0) + -200 + -1100, any, word);
-  }
-  result(score2, positions, word) {
-    let result = [], i = 0;
-    for (let pos of positions) {
-      let to = pos + (this.astral ? codePointSize2(codePointAt2(word, pos)) : 1);
-      if (i && result[i - 1] == pos)
-        result[i - 1] = to;
-      else {
-        result[i++] = pos;
-        result[i++] = to;
-      }
-    }
-    return this.ret(score2 - word.length, result);
-  }
-};
-var StrictMatcher = class {
-  constructor(pattern) {
-    this.pattern = pattern;
-    this.matched = [];
-    this.score = 0;
-    this.folded = pattern.toLowerCase();
-  }
-  match(word) {
-    if (word.length < this.pattern.length)
-      return null;
-    let start2 = word.slice(0, this.pattern.length);
-    let match = start2 == this.pattern ? 0 : start2.toLowerCase() == this.folded ? -200 : null;
-    if (match == null)
-      return null;
-    this.matched = [0, start2.length];
-    this.score = match + (word.length == this.pattern.length ? 0 : -100);
-    return this;
-  }
-};
-var completionConfig = /* @__PURE__ */ Facet.define({
-  combine(configs) {
-    return combineConfig(configs, {
-      activateOnTyping: true,
-      activateOnCompletion: () => false,
-      activateOnTypingDelay: 100,
-      selectOnOpen: true,
-      override: null,
-      closeOnBlur: true,
-      maxRenderedOptions: 100,
-      defaultKeymap: true,
-      tooltipClass: () => "",
-      optionClass: () => "",
-      aboveCursor: false,
-      icons: true,
-      addToOptions: [],
-      positionInfo: defaultPositionInfo,
-      filterStrict: false,
-      compareCompletions: (a4, b) => (a4.sortText || a4.label).localeCompare(b.sortText || b.label),
-      interactionDelay: 75,
-      updateSyncTime: 100
-    }, {
-      defaultKeymap: (a4, b) => a4 && b,
-      closeOnBlur: (a4, b) => a4 && b,
-      icons: (a4, b) => a4 && b,
-      tooltipClass: (a4, b) => (c) => joinClass(a4(c), b(c)),
-      optionClass: (a4, b) => (c) => joinClass(a4(c), b(c)),
-      addToOptions: (a4, b) => a4.concat(b),
-      filterStrict: (a4, b) => a4 || b
-    });
-  }
-});
-function joinClass(a4, b) {
-  return a4 ? b ? a4 + " " + b : a4 : b;
-}
-function defaultPositionInfo(view2, list, option, info, space4, tooltip) {
-  let rtl = view2.textDirection == Direction.RTL, left = rtl, narrow = false;
-  let side = "top", offset, maxWidth;
-  let spaceLeft = list.left - space4.left, spaceRight = space4.right - list.right;
-  let infoWidth = info.right - info.left, infoHeight = info.bottom - info.top;
-  if (left && spaceLeft < Math.min(infoWidth, spaceRight))
-    left = false;
-  else if (!left && spaceRight < Math.min(infoWidth, spaceLeft))
-    left = true;
-  if (infoWidth <= (left ? spaceLeft : spaceRight)) {
-    offset = Math.max(space4.top, Math.min(option.top, space4.bottom - infoHeight)) - list.top;
-    maxWidth = Math.min(400, left ? spaceLeft : spaceRight);
-  } else {
-    narrow = true;
-    maxWidth = Math.min(
-      400,
-      (rtl ? list.right : space4.right - list.left) - 30
-      /* Info.Margin */
-    );
-    let spaceBelow = space4.bottom - list.bottom;
-    if (spaceBelow >= infoHeight || spaceBelow > list.top) {
-      offset = option.bottom - list.top;
-    } else {
-      side = "bottom";
-      offset = list.bottom - option.top;
-    }
-  }
-  let scaleY = (list.bottom - list.top) / tooltip.offsetHeight;
-  let scaleX = (list.right - list.left) / tooltip.offsetWidth;
-  return {
-    style: `${side}: ${offset / scaleY}px; max-width: ${maxWidth / scaleX}px`,
-    class: "cm-completionInfo-" + (narrow ? rtl ? "left-narrow" : "right-narrow" : left ? "left" : "right")
-  };
-}
-var setSelectedEffect = /* @__PURE__ */ StateEffect.define();
-function optionContent(config2) {
-  let content3 = config2.addToOptions.slice();
-  if (config2.icons)
-    content3.push({
-      render(completion) {
-        let icon2 = document.createElement("div");
-        icon2.classList.add("cm-completionIcon");
-        if (completion.type)
-          icon2.classList.add(...completion.type.split(/\s+/g).map((cls) => "cm-completionIcon-" + cls));
-        icon2.setAttribute("aria-hidden", "true");
-        return icon2;
-      },
-      position: 20
-    });
-  content3.push({
-    render(completion, _s, _v, match) {
-      let labelElt = document.createElement("span");
-      labelElt.className = "cm-completionLabel";
-      let label = completion.displayLabel || completion.label, off = 0;
-      for (let j2 = 0; j2 < match.length; ) {
-        let from = match[j2++], to = match[j2++];
-        if (from > off)
-          labelElt.appendChild(document.createTextNode(label.slice(off, from)));
-        let span = labelElt.appendChild(document.createElement("span"));
-        span.appendChild(document.createTextNode(label.slice(from, to)));
-        span.className = "cm-completionMatchedText";
-        off = to;
-      }
-      if (off < label.length)
-        labelElt.appendChild(document.createTextNode(label.slice(off)));
-      return labelElt;
-    },
-    position: 50
-  }, {
-    render(completion) {
-      if (!completion.detail)
-        return null;
-      let detailElt = document.createElement("span");
-      detailElt.className = "cm-completionDetail";
-      detailElt.textContent = completion.detail;
-      return detailElt;
-    },
-    position: 80
-  });
-  return content3.sort((a4, b) => a4.position - b.position).map((a4) => a4.render);
-}
-function rangeAroundSelected(total, selected, max) {
-  if (total <= max)
-    return { from: 0, to: total };
-  if (selected < 0)
-    selected = 0;
-  if (selected <= total >> 1) {
-    let off2 = Math.floor(selected / max);
-    return { from: off2 * max, to: (off2 + 1) * max };
-  }
-  let off = Math.ceil((total - selected) / max);
-  return { from: total - off * max, to: total - (off - 1) * max };
-}
-var CompletionTooltip = class {
-  constructor(view2, stateField, applyCompletion2) {
-    this.view = view2;
-    this.stateField = stateField;
-    this.applyCompletion = applyCompletion2;
-    this.info = null;
-    this.infoDestroy = null;
-    this.placeInfoReq = {
-      read: () => this.measureInfo(),
-      write: (pos) => this.placeInfo(pos),
-      key: this
-    };
-    this.space = null;
-    this.currentClass = "";
-    let cState = view2.state.field(stateField);
-    let { options, selected } = cState.open;
-    let config2 = view2.state.facet(completionConfig);
-    this.optionContent = optionContent(config2);
-    this.optionClass = config2.optionClass;
-    this.tooltipClass = config2.tooltipClass;
-    this.range = rangeAroundSelected(options.length, selected, config2.maxRenderedOptions);
-    this.dom = document.createElement("div");
-    this.dom.className = "cm-tooltip-autocomplete";
-    this.updateTooltipClass(view2.state);
-    this.dom.addEventListener("mousedown", (e) => {
-      let { options: options2 } = view2.state.field(stateField).open;
-      for (let dom = e.target, match; dom && dom != this.dom; dom = dom.parentNode) {
-        if (dom.nodeName == "LI" && (match = /-(\d+)$/.exec(dom.id)) && +match[1] < options2.length) {
-          this.applyCompletion(view2, options2[+match[1]]);
-          e.preventDefault();
-          return;
-        }
-      }
-      if (e.target == this.list) {
-        let move = this.list.classList.contains("cm-completionListIncompleteTop") && e.clientY < this.list.firstChild.getBoundingClientRect().top ? this.range.from - 1 : this.list.classList.contains("cm-completionListIncompleteBottom") && e.clientY > this.list.lastChild.getBoundingClientRect().bottom ? this.range.to : null;
-        if (move != null) {
-          view2.dispatch({ effects: setSelectedEffect.of(move) });
-          e.preventDefault();
-        }
-      }
-    });
-    this.dom.addEventListener("focusout", (e) => {
-      let state = view2.state.field(this.stateField, false);
-      if (state && state.tooltip && view2.state.facet(completionConfig).closeOnBlur && e.relatedTarget != view2.contentDOM)
-        view2.dispatch({ effects: closeCompletionEffect.of(null) });
-    });
-    this.showOptions(options, cState.id);
-  }
-  mount() {
-    this.updateSel();
-  }
-  showOptions(options, id2) {
-    if (this.list)
-      this.list.remove();
-    this.list = this.dom.appendChild(this.createListBox(options, id2, this.range));
-    this.list.addEventListener("scroll", () => {
-      if (this.info)
-        this.view.requestMeasure(this.placeInfoReq);
-    });
-  }
-  update(update) {
-    var _a2;
-    let cState = update.state.field(this.stateField);
-    let prevState = update.startState.field(this.stateField);
-    this.updateTooltipClass(update.state);
-    if (cState != prevState) {
-      let { options, selected, disabled } = cState.open;
-      if (!prevState.open || prevState.open.options != options) {
-        this.range = rangeAroundSelected(options.length, selected, update.state.facet(completionConfig).maxRenderedOptions);
-        this.showOptions(options, cState.id);
-      }
-      this.updateSel();
-      if (disabled != ((_a2 = prevState.open) === null || _a2 === void 0 ? void 0 : _a2.disabled))
-        this.dom.classList.toggle("cm-tooltip-autocomplete-disabled", !!disabled);
-    }
-  }
-  updateTooltipClass(state) {
-    let cls = this.tooltipClass(state);
-    if (cls != this.currentClass) {
-      for (let c of this.currentClass.split(" "))
-        if (c)
-          this.dom.classList.remove(c);
-      for (let c of cls.split(" "))
-        if (c)
-          this.dom.classList.add(c);
-      this.currentClass = cls;
-    }
-  }
-  positioned(space4) {
-    this.space = space4;
-    if (this.info)
-      this.view.requestMeasure(this.placeInfoReq);
-  }
-  updateSel() {
-    let cState = this.view.state.field(this.stateField), open = cState.open;
-    if (open.selected > -1 && open.selected < this.range.from || open.selected >= this.range.to) {
-      this.range = rangeAroundSelected(open.options.length, open.selected, this.view.state.facet(completionConfig).maxRenderedOptions);
-      this.showOptions(open.options, cState.id);
-    }
-    let newSel = this.updateSelectedOption(open.selected);
-    if (newSel) {
-      this.destroyInfo();
-      let { completion } = open.options[open.selected];
-      let { info } = completion;
-      if (!info)
-        return;
-      let infoResult = typeof info === "string" ? document.createTextNode(info) : info(completion);
-      if (!infoResult)
-        return;
-      if ("then" in infoResult) {
-        infoResult.then((obj) => {
-          if (obj && this.view.state.field(this.stateField, false) == cState)
-            this.addInfoPane(obj, completion);
-        }).catch((e) => logException(this.view.state, e, "completion info"));
-      } else {
-        this.addInfoPane(infoResult, completion);
-        newSel.setAttribute("aria-describedby", this.info.id);
-      }
-    }
-  }
-  addInfoPane(content3, completion) {
-    this.destroyInfo();
-    let wrap = this.info = document.createElement("div");
-    wrap.className = "cm-tooltip cm-completionInfo";
-    wrap.id = "cm-completionInfo-" + Math.floor(Math.random() * 65535).toString(16);
-    if (content3.nodeType != null) {
-      wrap.appendChild(content3);
-      this.infoDestroy = null;
-    } else {
-      let { dom, destroy } = content3;
-      wrap.appendChild(dom);
-      this.infoDestroy = destroy || null;
-    }
-    this.dom.appendChild(wrap);
-    this.view.requestMeasure(this.placeInfoReq);
-  }
-  updateSelectedOption(selected) {
-    let set = null;
-    for (let opt = this.list.firstChild, i = this.range.from; opt; opt = opt.nextSibling, i++) {
-      if (opt.nodeName != "LI" || !opt.id) {
-        i--;
-      } else if (i == selected) {
-        if (!opt.hasAttribute("aria-selected")) {
-          opt.setAttribute("aria-selected", "true");
-          set = opt;
-        }
-      } else {
-        if (opt.hasAttribute("aria-selected")) {
-          opt.removeAttribute("aria-selected");
-          opt.removeAttribute("aria-describedby");
-        }
-      }
-    }
-    if (set)
-      scrollIntoView2(this.list, set);
-    return set;
-  }
-  measureInfo() {
-    let sel = this.dom.querySelector("[aria-selected]");
-    if (!sel || !this.info)
-      return null;
-    let listRect = this.dom.getBoundingClientRect();
-    let infoRect = this.info.getBoundingClientRect();
-    let selRect = sel.getBoundingClientRect();
-    let space4 = this.space;
-    if (!space4) {
-      let docElt = this.dom.ownerDocument.documentElement;
-      space4 = { left: 0, top: 0, right: docElt.clientWidth, bottom: docElt.clientHeight };
-    }
-    if (selRect.top > Math.min(space4.bottom, listRect.bottom) - 10 || selRect.bottom < Math.max(space4.top, listRect.top) + 10)
-      return null;
-    return this.view.state.facet(completionConfig).positionInfo(this.view, listRect, selRect, infoRect, space4, this.dom);
-  }
-  placeInfo(pos) {
-    if (this.info) {
-      if (pos) {
-        if (pos.style)
-          this.info.style.cssText = pos.style;
-        this.info.className = "cm-tooltip cm-completionInfo " + (pos.class || "");
-      } else {
-        this.info.style.cssText = "top: -1e6px";
-      }
-    }
-  }
-  createListBox(options, id2, range) {
-    const ul = document.createElement("ul");
-    ul.id = id2;
-    ul.setAttribute("role", "listbox");
-    ul.setAttribute("aria-expanded", "true");
-    ul.setAttribute("aria-label", this.view.state.phrase("Completions"));
-    ul.addEventListener("mousedown", (e) => {
-      if (e.target == ul)
-        e.preventDefault();
-    });
-    let curSection = null;
-    for (let i = range.from; i < range.to; i++) {
-      let { completion, match } = options[i], { section } = completion;
-      if (section) {
-        let name2 = typeof section == "string" ? section : section.name;
-        if (name2 != curSection && (i > range.from || range.from == 0)) {
-          curSection = name2;
-          if (typeof section != "string" && section.header) {
-            ul.appendChild(section.header(section));
-          } else {
-            let header = ul.appendChild(document.createElement("completion-section"));
-            header.textContent = name2;
-          }
-        }
-      }
-      const li = ul.appendChild(document.createElement("li"));
-      li.id = id2 + "-" + i;
-      li.setAttribute("role", "option");
-      let cls = this.optionClass(completion);
-      if (cls)
-        li.className = cls;
-      for (let source of this.optionContent) {
-        let node2 = source(completion, this.view.state, this.view, match);
-        if (node2)
-          li.appendChild(node2);
-      }
-    }
-    if (range.from)
-      ul.classList.add("cm-completionListIncompleteTop");
-    if (range.to < options.length)
-      ul.classList.add("cm-completionListIncompleteBottom");
-    return ul;
-  }
-  destroyInfo() {
-    if (this.info) {
-      if (this.infoDestroy)
-        this.infoDestroy();
-      this.info.remove();
-      this.info = null;
-    }
-  }
-  destroy() {
-    this.destroyInfo();
-  }
-};
-function completionTooltip(stateField, applyCompletion2) {
-  return (view2) => new CompletionTooltip(view2, stateField, applyCompletion2);
-}
-function scrollIntoView2(container, element2) {
-  let parent = container.getBoundingClientRect();
-  let self = element2.getBoundingClientRect();
-  let scaleY = parent.height / container.offsetHeight;
-  if (self.top < parent.top)
-    container.scrollTop -= (parent.top - self.top) / scaleY;
-  else if (self.bottom > parent.bottom)
-    container.scrollTop += (self.bottom - parent.bottom) / scaleY;
-}
-function score(option) {
-  return (option.boost || 0) * 100 + (option.apply ? 10 : 0) + (option.info ? 5 : 0) + (option.type ? 1 : 0);
-}
-function sortOptions(active, state) {
-  let options = [];
-  let sections = null, dynamicSectionScore = null;
-  let addOption = (option) => {
-    options.push(option);
-    let { section } = option.completion;
-    if (section) {
-      if (!sections)
-        sections = [];
-      let name2 = typeof section == "string" ? section : section.name;
-      if (!sections.some((s) => s.name == name2))
-        sections.push(typeof section == "string" ? { name: name2 } : section);
-    }
-  };
-  let conf = state.facet(completionConfig);
-  for (let a4 of active)
-    if (a4.hasResult()) {
-      let getMatch = a4.result.getMatch;
-      if (a4.result.filter === false) {
-        for (let option of a4.result.options) {
-          addOption(new Option2(option, a4.source, getMatch ? getMatch(option) : [], 1e9 - options.length));
-        }
-      } else {
-        let pattern = state.sliceDoc(a4.from, a4.to), match;
-        let matcher = conf.filterStrict ? new StrictMatcher(pattern) : new FuzzyMatcher(pattern);
-        for (let option of a4.result.options)
-          if (match = matcher.match(option.label)) {
-            let matched = !option.displayLabel ? match.matched : getMatch ? getMatch(option, match.matched) : [];
-            let score2 = match.score + (option.boost || 0);
-            addOption(new Option2(option, a4.source, matched, score2));
-            if (typeof option.section == "object" && option.section.rank === "dynamic") {
-              let { name: name2 } = option.section;
-              if (!dynamicSectionScore)
-                dynamicSectionScore = /* @__PURE__ */ Object.create(null);
-              dynamicSectionScore[name2] = Math.max(score2, dynamicSectionScore[name2] || -1e9);
-            }
-          }
-      }
-    }
-  if (sections) {
-    let sectionOrder = /* @__PURE__ */ Object.create(null), pos = 0;
-    let cmp = (a4, b) => {
-      return (a4.rank === "dynamic" && b.rank === "dynamic" ? dynamicSectionScore[b.name] - dynamicSectionScore[a4.name] : 0) || (typeof a4.rank == "number" ? a4.rank : 1e9) - (typeof b.rank == "number" ? b.rank : 1e9) || (a4.name < b.name ? -1 : 1);
-    };
-    for (let s of sections.sort(cmp)) {
-      pos -= 1e5;
-      sectionOrder[s.name] = pos;
-    }
-    for (let option of options) {
-      let { section } = option.completion;
-      if (section)
-        option.score += sectionOrder[typeof section == "string" ? section : section.name];
-    }
-  }
-  let result = [], prev = null;
-  let compare2 = conf.compareCompletions;
-  for (let opt of options.sort((a4, b) => b.score - a4.score || compare2(a4.completion, b.completion))) {
-    let cur2 = opt.completion;
-    if (!prev || prev.label != cur2.label || prev.detail != cur2.detail || prev.type != null && cur2.type != null && prev.type != cur2.type || prev.apply != cur2.apply || prev.boost != cur2.boost)
-      result.push(opt);
-    else if (score(opt.completion) > score(prev))
-      result[result.length - 1] = opt;
-    prev = opt.completion;
-  }
-  return result;
-}
-var CompletionDialog = class _CompletionDialog {
-  constructor(options, attrs, tooltip, timestamp, selected, disabled) {
-    this.options = options;
-    this.attrs = attrs;
-    this.tooltip = tooltip;
-    this.timestamp = timestamp;
-    this.selected = selected;
-    this.disabled = disabled;
-  }
-  setSelected(selected, id2) {
-    return selected == this.selected || selected >= this.options.length ? this : new _CompletionDialog(this.options, makeAttrs(id2, selected), this.tooltip, this.timestamp, selected, this.disabled);
-  }
-  static build(active, state, id2, prev, conf, didSetActive) {
-    if (prev && !didSetActive && active.some((s) => s.isPending))
-      return prev.setDisabled();
-    let options = sortOptions(active, state);
-    if (!options.length)
-      return prev && active.some((a4) => a4.isPending) ? prev.setDisabled() : null;
-    let selected = state.facet(completionConfig).selectOnOpen ? 0 : -1;
-    if (prev && prev.selected != selected && prev.selected != -1) {
-      let selectedValue = prev.options[prev.selected].completion;
-      for (let i = 0; i < options.length; i++)
-        if (options[i].completion == selectedValue) {
-          selected = i;
-          break;
-        }
-    }
-    return new _CompletionDialog(options, makeAttrs(id2, selected), {
-      pos: active.reduce((a4, b) => b.hasResult() ? Math.min(a4, b.from) : a4, 1e8),
-      create: createTooltip,
-      above: conf.aboveCursor
-    }, prev ? prev.timestamp : Date.now(), selected, false);
-  }
-  map(changes) {
-    return new _CompletionDialog(this.options, this.attrs, { ...this.tooltip, pos: changes.mapPos(this.tooltip.pos) }, this.timestamp, this.selected, this.disabled);
-  }
-  setDisabled() {
-    return new _CompletionDialog(this.options, this.attrs, this.tooltip, this.timestamp, this.selected, true);
-  }
-};
-var CompletionState = class _CompletionState {
-  constructor(active, id2, open) {
-    this.active = active;
-    this.id = id2;
-    this.open = open;
-  }
-  static start() {
-    return new _CompletionState(none3, "cm-ac-" + Math.floor(Math.random() * 2e6).toString(36), null);
-  }
-  update(tr2) {
-    let { state } = tr2, conf = state.facet(completionConfig);
-    let sources = conf.override || state.languageDataAt("autocomplete", cur(state)).map(asSource);
-    let active = sources.map((source) => {
-      let value = this.active.find((s) => s.source == source) || new ActiveSource(
-        source,
-        this.active.some(
-          (a4) => a4.state != 0
-          /* State.Inactive */
-        ) ? 1 : 0
-        /* State.Inactive */
-      );
-      return value.update(tr2, conf);
-    });
-    if (active.length == this.active.length && active.every((a4, i) => a4 == this.active[i]))
-      active = this.active;
-    let open = this.open, didSet = tr2.effects.some((e) => e.is(setActiveEffect));
-    if (open && tr2.docChanged)
-      open = open.map(tr2.changes);
-    if (tr2.selection || active.some((a4) => a4.hasResult() && tr2.changes.touchesRange(a4.from, a4.to)) || !sameResults(active, this.active) || didSet)
-      open = CompletionDialog.build(active, state, this.id, open, conf, didSet);
-    else if (open && open.disabled && !active.some((a4) => a4.isPending))
-      open = null;
-    if (!open && active.every((a4) => !a4.isPending) && active.some((a4) => a4.hasResult()))
-      active = active.map((a4) => a4.hasResult() ? new ActiveSource(
-        a4.source,
-        0
-        /* State.Inactive */
-      ) : a4);
-    for (let effect of tr2.effects)
-      if (effect.is(setSelectedEffect))
-        open = open && open.setSelected(effect.value, this.id);
-    return active == this.active && open == this.open ? this : new _CompletionState(active, this.id, open);
-  }
-  get tooltip() {
-    return this.open ? this.open.tooltip : null;
-  }
-  get attrs() {
-    return this.open ? this.open.attrs : this.active.length ? baseAttrs : noAttrs2;
-  }
-};
-function sameResults(a4, b) {
-  if (a4 == b)
-    return true;
-  for (let iA = 0, iB = 0; ; ) {
-    while (iA < a4.length && !a4[iA].hasResult())
-      iA++;
-    while (iB < b.length && !b[iB].hasResult())
-      iB++;
-    let endA = iA == a4.length, endB = iB == b.length;
-    if (endA || endB)
-      return endA == endB;
-    if (a4[iA++].result != b[iB++].result)
-      return false;
-  }
-}
-var baseAttrs = {
-  "aria-autocomplete": "list"
-};
-var noAttrs2 = {};
-function makeAttrs(id2, selected) {
-  let result = {
-    "aria-autocomplete": "list",
-    "aria-haspopup": "listbox",
-    "aria-controls": id2
-  };
-  if (selected > -1)
-    result["aria-activedescendant"] = id2 + "-" + selected;
-  return result;
-}
-var none3 = [];
-function getUpdateType(tr2, conf) {
-  if (tr2.isUserEvent("input.complete")) {
-    let completion = tr2.annotation(pickedCompletion);
-    if (completion && conf.activateOnCompletion(completion))
-      return 4 | 8;
-  }
-  let typing = tr2.isUserEvent("input.type");
-  return typing && conf.activateOnTyping ? 4 | 1 : typing ? 1 : tr2.isUserEvent("delete.backward") ? 2 : tr2.selection ? 8 : tr2.docChanged ? 16 : 0;
-}
-var ActiveSource = class _ActiveSource {
-  constructor(source, state, explicit = false) {
-    this.source = source;
-    this.state = state;
-    this.explicit = explicit;
-  }
-  hasResult() {
-    return false;
-  }
-  get isPending() {
-    return this.state == 1;
-  }
-  update(tr2, conf) {
-    let type = getUpdateType(tr2, conf), value = this;
-    if (type & 8 || type & 16 && this.touches(tr2))
-      value = new _ActiveSource(
-        value.source,
-        0
-        /* State.Inactive */
-      );
-    if (type & 4 && value.state == 0)
-      value = new _ActiveSource(
-        this.source,
-        1
-        /* State.Pending */
-      );
-    value = value.updateFor(tr2, type);
-    for (let effect of tr2.effects) {
-      if (effect.is(startCompletionEffect))
-        value = new _ActiveSource(value.source, 1, effect.value);
-      else if (effect.is(closeCompletionEffect))
-        value = new _ActiveSource(
-          value.source,
-          0
-          /* State.Inactive */
-        );
-      else if (effect.is(setActiveEffect)) {
-        for (let active of effect.value)
-          if (active.source == value.source)
-            value = active;
-      }
-    }
-    return value;
-  }
-  updateFor(tr2, type) {
-    return this.map(tr2.changes);
-  }
-  map(changes) {
-    return this;
-  }
-  touches(tr2) {
-    return tr2.changes.touchesRange(cur(tr2.state));
-  }
-};
-var ActiveResult = class _ActiveResult extends ActiveSource {
-  constructor(source, explicit, limit, result, from, to) {
-    super(source, 3, explicit);
-    this.limit = limit;
-    this.result = result;
-    this.from = from;
-    this.to = to;
-  }
-  hasResult() {
-    return true;
-  }
-  updateFor(tr2, type) {
-    var _a2;
-    if (!(type & 3))
-      return this.map(tr2.changes);
-    let result = this.result;
-    if (result.map && !tr2.changes.empty)
-      result = result.map(result, tr2.changes);
-    let from = tr2.changes.mapPos(this.from), to = tr2.changes.mapPos(this.to, 1);
-    let pos = cur(tr2.state);
-    if (pos > to || !result || type & 2 && (cur(tr2.startState) == this.from || pos < this.limit))
-      return new ActiveSource(
-        this.source,
-        type & 4 ? 1 : 0
-        /* State.Inactive */
-      );
-    let limit = tr2.changes.mapPos(this.limit);
-    if (checkValid(result.validFor, tr2.state, from, to))
-      return new _ActiveResult(this.source, this.explicit, limit, result, from, to);
-    if (result.update && (result = result.update(result, from, to, new CompletionContext(tr2.state, pos, false))))
-      return new _ActiveResult(this.source, this.explicit, limit, result, result.from, (_a2 = result.to) !== null && _a2 !== void 0 ? _a2 : cur(tr2.state));
-    return new ActiveSource(this.source, 1, this.explicit);
-  }
-  map(mapping) {
-    if (mapping.empty)
-      return this;
-    let result = this.result.map ? this.result.map(this.result, mapping) : this.result;
-    if (!result)
-      return new ActiveSource(
-        this.source,
-        0
-        /* State.Inactive */
-      );
-    return new _ActiveResult(this.source, this.explicit, mapping.mapPos(this.limit), result, mapping.mapPos(this.from), mapping.mapPos(this.to, 1));
-  }
-  touches(tr2) {
-    return tr2.changes.touchesRange(this.from, this.to);
-  }
-};
-function checkValid(validFor, state, from, to) {
-  if (!validFor)
-    return false;
-  let text = state.sliceDoc(from, to);
-  return typeof validFor == "function" ? validFor(text, from, to, state) : ensureAnchor(validFor, true).test(text);
-}
-var setActiveEffect = /* @__PURE__ */ StateEffect.define({
-  map(sources, mapping) {
-    return sources.map((s) => s.map(mapping));
-  }
-});
-var completionState = /* @__PURE__ */ StateField.define({
-  create() {
-    return CompletionState.start();
-  },
-  update(value, tr2) {
-    return value.update(tr2);
-  },
-  provide: (f) => [
-    showTooltip.from(f, (val) => val.tooltip),
-    EditorView.contentAttributes.from(f, (state) => state.attrs)
-  ]
-});
-function applyCompletion(view2, option) {
-  const apply = option.completion.apply || option.completion.label;
-  let result = view2.state.field(completionState).active.find((a4) => a4.source == option.source);
-  if (!(result instanceof ActiveResult))
-    return false;
-  if (typeof apply == "string")
-    view2.dispatch({
-      ...insertCompletionText(view2.state, apply, result.from, result.to),
-      annotations: pickedCompletion.of(option.completion)
-    });
-  else
-    apply(view2, option.completion, result.from, result.to);
-  return true;
-}
-var createTooltip = /* @__PURE__ */ completionTooltip(completionState, applyCompletion);
-function moveCompletionSelection(forward, by = "option") {
-  return (view2) => {
-    let cState = view2.state.field(completionState, false);
-    if (!cState || !cState.open || cState.open.disabled || Date.now() - cState.open.timestamp < view2.state.facet(completionConfig).interactionDelay)
-      return false;
-    let step = 1, tooltip;
-    if (by == "page" && (tooltip = getTooltip(view2, cState.open.tooltip)))
-      step = Math.max(2, Math.floor(tooltip.dom.offsetHeight / tooltip.dom.querySelector("li").offsetHeight) - 1);
-    let { length } = cState.open.options;
-    let selected = cState.open.selected > -1 ? cState.open.selected + step * (forward ? 1 : -1) : forward ? 0 : length - 1;
-    if (selected < 0)
-      selected = by == "page" ? 0 : length - 1;
-    else if (selected >= length)
-      selected = by == "page" ? length - 1 : 0;
-    view2.dispatch({ effects: setSelectedEffect.of(selected) });
-    return true;
-  };
-}
-var acceptCompletion = (view2) => {
-  let cState = view2.state.field(completionState, false);
-  if (view2.state.readOnly || !cState || !cState.open || cState.open.selected < 0 || cState.open.disabled || Date.now() - cState.open.timestamp < view2.state.facet(completionConfig).interactionDelay)
-    return false;
-  return applyCompletion(view2, cState.open.options[cState.open.selected]);
-};
-var startCompletion = (view2) => {
-  let cState = view2.state.field(completionState, false);
-  if (!cState)
-    return false;
-  view2.dispatch({ effects: startCompletionEffect.of(true) });
-  return true;
-};
-var closeCompletion = (view2) => {
-  let cState = view2.state.field(completionState, false);
-  if (!cState || !cState.active.some(
-    (a4) => a4.state != 0
-    /* State.Inactive */
-  ))
-    return false;
-  view2.dispatch({ effects: closeCompletionEffect.of(null) });
-  return true;
-};
-var RunningQuery = class {
-  constructor(active, context) {
-    this.active = active;
-    this.context = context;
-    this.time = Date.now();
-    this.updates = [];
-    this.done = void 0;
-  }
-};
-var MaxUpdateCount = 50;
-var MinAbortTime = 1e3;
-var completionPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
-  constructor(view2) {
-    this.view = view2;
-    this.debounceUpdate = -1;
-    this.running = [];
-    this.debounceAccept = -1;
-    this.pendingStart = false;
-    this.composing = 0;
-    for (let active of view2.state.field(completionState).active)
-      if (active.isPending)
-        this.startQuery(active);
-  }
-  update(update) {
-    let cState = update.state.field(completionState);
-    let conf = update.state.facet(completionConfig);
-    if (!update.selectionSet && !update.docChanged && update.startState.field(completionState) == cState)
-      return;
-    let doesReset = update.transactions.some((tr2) => {
-      let type = getUpdateType(tr2, conf);
-      return type & 8 || (tr2.selection || tr2.docChanged) && !(type & 3);
-    });
-    for (let i = 0; i < this.running.length; i++) {
-      let query = this.running[i];
-      if (doesReset || query.context.abortOnDocChange && update.docChanged || query.updates.length + update.transactions.length > MaxUpdateCount && Date.now() - query.time > MinAbortTime) {
-        for (let handler of query.context.abortListeners) {
-          try {
-            handler();
-          } catch (e) {
-            logException(this.view.state, e);
-          }
-        }
-        query.context.abortListeners = null;
-        this.running.splice(i--, 1);
-      } else {
-        query.updates.push(...update.transactions);
-      }
-    }
-    if (this.debounceUpdate > -1)
-      clearTimeout(this.debounceUpdate);
-    if (update.transactions.some((tr2) => tr2.effects.some((e) => e.is(startCompletionEffect))))
-      this.pendingStart = true;
-    let delay = this.pendingStart ? 50 : conf.activateOnTypingDelay;
-    this.debounceUpdate = cState.active.some((a4) => a4.isPending && !this.running.some((q2) => q2.active.source == a4.source)) ? setTimeout(() => this.startUpdate(), delay) : -1;
-    if (this.composing != 0)
-      for (let tr2 of update.transactions) {
-        if (tr2.isUserEvent("input.type"))
-          this.composing = 2;
-        else if (this.composing == 2 && tr2.selection)
-          this.composing = 3;
-      }
-  }
-  startUpdate() {
-    this.debounceUpdate = -1;
-    this.pendingStart = false;
-    let { state } = this.view, cState = state.field(completionState);
-    for (let active of cState.active) {
-      if (active.isPending && !this.running.some((r) => r.active.source == active.source))
-        this.startQuery(active);
-    }
-    if (this.running.length && cState.open && cState.open.disabled)
-      this.debounceAccept = setTimeout(() => this.accept(), this.view.state.facet(completionConfig).updateSyncTime);
-  }
-  startQuery(active) {
-    let { state } = this.view, pos = cur(state);
-    let context = new CompletionContext(state, pos, active.explicit, this.view);
-    let pending = new RunningQuery(active, context);
-    this.running.push(pending);
-    Promise.resolve(active.source(context)).then((result) => {
-      if (!pending.context.aborted) {
-        pending.done = result || null;
-        this.scheduleAccept();
-      }
-    }, (err) => {
-      this.view.dispatch({ effects: closeCompletionEffect.of(null) });
-      logException(this.view.state, err);
-    });
-  }
-  scheduleAccept() {
-    if (this.running.every((q2) => q2.done !== void 0))
-      this.accept();
-    else if (this.debounceAccept < 0)
-      this.debounceAccept = setTimeout(() => this.accept(), this.view.state.facet(completionConfig).updateSyncTime);
-  }
-  // For each finished query in this.running, try to create a result
-  // or, if appropriate, restart the query.
-  accept() {
-    var _a2;
-    if (this.debounceAccept > -1)
-      clearTimeout(this.debounceAccept);
-    this.debounceAccept = -1;
-    let updated = [];
-    let conf = this.view.state.facet(completionConfig), cState = this.view.state.field(completionState);
-    for (let i = 0; i < this.running.length; i++) {
-      let query = this.running[i];
-      if (query.done === void 0)
-        continue;
-      this.running.splice(i--, 1);
-      if (query.done) {
-        let pos = cur(query.updates.length ? query.updates[0].startState : this.view.state);
-        let limit = Math.min(pos, query.done.from + (query.active.explicit ? 0 : 1));
-        let active = new ActiveResult(query.active.source, query.active.explicit, limit, query.done, query.done.from, (_a2 = query.done.to) !== null && _a2 !== void 0 ? _a2 : pos);
-        for (let tr2 of query.updates)
-          active = active.update(tr2, conf);
-        if (active.hasResult()) {
-          updated.push(active);
-          continue;
-        }
-      }
-      let current = cState.active.find((a4) => a4.source == query.active.source);
-      if (current && current.isPending) {
-        if (query.done == null) {
-          let active = new ActiveSource(
-            query.active.source,
-            0
-            /* State.Inactive */
-          );
-          for (let tr2 of query.updates)
-            active = active.update(tr2, conf);
-          if (!active.isPending)
-            updated.push(active);
-        } else {
-          this.startQuery(current);
-        }
-      }
-    }
-    if (updated.length || cState.open && cState.open.disabled)
-      this.view.dispatch({ effects: setActiveEffect.of(updated) });
-  }
-}, {
-  eventHandlers: {
-    blur(event) {
-      let state = this.view.state.field(completionState, false);
-      if (state && state.tooltip && this.view.state.facet(completionConfig).closeOnBlur) {
-        let dialog = state.open && getTooltip(this.view, state.open.tooltip);
-        if (!dialog || !dialog.dom.contains(event.relatedTarget))
-          setTimeout(() => this.view.dispatch({ effects: closeCompletionEffect.of(null) }), 10);
-      }
-    },
-    compositionstart() {
-      this.composing = 1;
-    },
-    compositionend() {
-      if (this.composing == 3) {
-        setTimeout(() => this.view.dispatch({ effects: startCompletionEffect.of(false) }), 20);
-      }
-      this.composing = 0;
-    }
-  }
-});
-var windows = typeof navigator == "object" && /* @__PURE__ */ /Win/.test(navigator.platform);
-var commitCharacters = /* @__PURE__ */ Prec.highest(/* @__PURE__ */ EditorView.domEventHandlers({
-  keydown(event, view2) {
-    let field = view2.state.field(completionState, false);
-    if (!field || !field.open || field.open.disabled || field.open.selected < 0 || !event.key || event.key.length > 1 || event.ctrlKey && !(windows && event.altKey) || event.metaKey)
-      return false;
-    let option = field.open.options[field.open.selected];
-    let result = field.active.find((a4) => a4.source == option.source);
-    let commitChars = option.completion.commitCharacters || result.result.commitCharacters;
-    if (commitChars && commitChars.indexOf(event.key) > -1)
-      applyCompletion(view2, option);
-    return false;
-  }
-}));
-var baseTheme4 = /* @__PURE__ */ EditorView.baseTheme({
-  ".cm-tooltip.cm-tooltip-autocomplete": {
-    "& > ul": {
-      fontFamily: "monospace",
-      whiteSpace: "nowrap",
-      overflow: "hidden auto",
-      maxWidth_fallback: "700px",
-      maxWidth: "min(700px, 95vw)",
-      minWidth: "250px",
-      maxHeight: "10em",
-      height: "100%",
-      listStyle: "none",
-      margin: 0,
-      padding: 0,
-      "& > li, & > completion-section": {
-        padding: "1px 3px",
-        lineHeight: 1.2
-      },
-      "& > li": {
-        overflowX: "hidden",
-        textOverflow: "ellipsis",
-        cursor: "pointer"
-      },
-      "& > completion-section": {
-        display: "list-item",
-        borderBottom: "1px solid silver",
-        paddingLeft: "0.5em",
-        opacity: 0.7
-      }
-    }
-  },
-  "&light .cm-tooltip-autocomplete ul li[aria-selected]": {
-    background: "#17c",
-    color: "white"
-  },
-  "&light .cm-tooltip-autocomplete-disabled ul li[aria-selected]": {
-    background: "#777"
-  },
-  "&dark .cm-tooltip-autocomplete ul li[aria-selected]": {
-    background: "#347",
-    color: "white"
-  },
-  "&dark .cm-tooltip-autocomplete-disabled ul li[aria-selected]": {
-    background: "#444"
-  },
-  ".cm-completionListIncompleteTop:before, .cm-completionListIncompleteBottom:after": {
-    content: '"\xB7\xB7\xB7"',
-    opacity: 0.5,
-    display: "block",
-    textAlign: "center",
-    cursor: "pointer"
-  },
-  ".cm-tooltip.cm-completionInfo": {
-    position: "absolute",
-    padding: "3px 9px",
-    width: "max-content",
-    maxWidth: `${400}px`,
-    boxSizing: "border-box",
-    whiteSpace: "pre-line"
-  },
-  ".cm-completionInfo.cm-completionInfo-left": { right: "100%" },
-  ".cm-completionInfo.cm-completionInfo-right": { left: "100%" },
-  ".cm-completionInfo.cm-completionInfo-left-narrow": { right: `${30}px` },
-  ".cm-completionInfo.cm-completionInfo-right-narrow": { left: `${30}px` },
-  "&light .cm-snippetField": { backgroundColor: "#00000022" },
-  "&dark .cm-snippetField": { backgroundColor: "#ffffff22" },
-  ".cm-snippetFieldPosition": {
-    verticalAlign: "text-top",
-    width: 0,
-    height: "1.15em",
-    display: "inline-block",
-    margin: "0 -0.7px -.7em",
-    borderLeft: "1.4px dotted #888"
-  },
-  ".cm-completionMatchedText": {
-    textDecoration: "underline"
-  },
-  ".cm-completionDetail": {
-    marginLeft: "0.5em",
-    fontStyle: "italic"
-  },
-  ".cm-completionIcon": {
-    fontSize: "90%",
-    width: ".8em",
-    display: "inline-block",
-    textAlign: "center",
-    paddingRight: ".6em",
-    opacity: "0.6",
-    boxSizing: "content-box"
-  },
-  ".cm-completionIcon-function, .cm-completionIcon-method": {
-    "&:after": { content: "'\u0192'" }
-  },
-  ".cm-completionIcon-class": {
-    "&:after": { content: "'\u25CB'" }
-  },
-  ".cm-completionIcon-interface": {
-    "&:after": { content: "'\u25CC'" }
-  },
-  ".cm-completionIcon-variable": {
-    "&:after": { content: "'\u{1D465}'" }
-  },
-  ".cm-completionIcon-constant": {
-    "&:after": { content: "'\u{1D436}'" }
-  },
-  ".cm-completionIcon-type": {
-    "&:after": { content: "'\u{1D461}'" }
-  },
-  ".cm-completionIcon-enum": {
-    "&:after": { content: "'\u222A'" }
-  },
-  ".cm-completionIcon-property": {
-    "&:after": { content: "'\u25A1'" }
-  },
-  ".cm-completionIcon-keyword": {
-    "&:after": { content: "'\u{1F511}\uFE0E'" }
-    // Disable emoji rendering
-  },
-  ".cm-completionIcon-namespace": {
-    "&:after": { content: "'\u25A2'" }
-  },
-  ".cm-completionIcon-text": {
-    "&:after": { content: "'abc'", fontSize: "50%", verticalAlign: "middle" }
-  }
-});
-var FieldPos = class {
-  constructor(field, line, from, to) {
-    this.field = field;
-    this.line = line;
-    this.from = from;
-    this.to = to;
-  }
-};
-var FieldRange = class _FieldRange {
-  constructor(field, from, to) {
-    this.field = field;
-    this.from = from;
-    this.to = to;
-  }
-  map(changes) {
-    let from = changes.mapPos(this.from, -1, MapMode.TrackDel);
-    let to = changes.mapPos(this.to, 1, MapMode.TrackDel);
-    return from == null || to == null ? null : new _FieldRange(this.field, from, to);
-  }
-};
-var Snippet = class _Snippet {
-  constructor(lines, fieldPositions) {
-    this.lines = lines;
-    this.fieldPositions = fieldPositions;
-  }
-  instantiate(state, pos) {
-    let text = [], lineStart = [pos];
-    let lineObj = state.doc.lineAt(pos), baseIndent = /^\s*/.exec(lineObj.text)[0];
-    for (let line of this.lines) {
-      if (text.length) {
-        let indent2 = baseIndent, tabs = /^\t*/.exec(line)[0].length;
-        for (let i = 0; i < tabs; i++)
-          indent2 += state.facet(indentUnit);
-        lineStart.push(pos + indent2.length - tabs);
-        line = indent2 + line.slice(tabs);
-      }
-      text.push(line);
-      pos += line.length + 1;
-    }
-    let ranges = this.fieldPositions.map((pos2) => new FieldRange(pos2.field, lineStart[pos2.line] + pos2.from, lineStart[pos2.line] + pos2.to));
-    return { text, ranges };
-  }
-  static parse(template) {
-    let fields = [];
-    let lines = [], positions = [], m;
-    for (let line of template.split(/\r\n?|\n/)) {
-      while (m = /[#$]\{(?:(\d+)(?::([^{}]*))?|((?:\\[{}]|[^{}])*))\}/.exec(line)) {
-        let seq = m[1] ? +m[1] : null, rawName = m[2] || m[3] || "", found = -1;
-        if (seq === 0)
-          seq = 1e9;
-        let name2 = rawName.replace(/\\[{}]/g, (m2) => m2[1]);
-        for (let i = 0; i < fields.length; i++) {
-          if (seq != null ? fields[i].seq == seq : name2 ? fields[i].name == name2 : false)
-            found = i;
-        }
-        if (found < 0) {
-          let i = 0;
-          while (i < fields.length && (seq == null || fields[i].seq != null && fields[i].seq < seq))
-            i++;
-          fields.splice(i, 0, { seq, name: name2 });
-          found = i;
-          for (let pos of positions)
-            if (pos.field >= found)
-              pos.field++;
-        }
-        for (let pos of positions)
-          if (pos.line == lines.length && pos.from > m.index) {
-            let snip = m[2] ? 3 + (m[1] || "").length : 2;
-            pos.from -= snip;
-            pos.to -= snip;
-          }
-        positions.push(new FieldPos(found, lines.length, m.index, m.index + name2.length));
-        line = line.slice(0, m.index) + rawName + line.slice(m.index + m[0].length);
-      }
-      line = line.replace(/\\([{}])/g, (_2, brace, index) => {
-        for (let pos of positions)
-          if (pos.line == lines.length && pos.from > index) {
-            pos.from--;
-            pos.to--;
-          }
-        return brace;
-      });
-      lines.push(line);
-    }
-    return new _Snippet(lines, positions);
-  }
-};
-var fieldMarker = /* @__PURE__ */ Decoration.widget({ widget: /* @__PURE__ */ new class extends WidgetType {
-  toDOM() {
-    let span = document.createElement("span");
-    span.className = "cm-snippetFieldPosition";
-    return span;
-  }
-  ignoreEvent() {
-    return false;
-  }
-}() });
-var fieldRange = /* @__PURE__ */ Decoration.mark({ class: "cm-snippetField" });
-var ActiveSnippet = class _ActiveSnippet {
-  constructor(ranges, active) {
-    this.ranges = ranges;
-    this.active = active;
-    this.deco = Decoration.set(ranges.map((r) => (r.from == r.to ? fieldMarker : fieldRange).range(r.from, r.to)), true);
-  }
-  map(changes) {
-    let ranges = [];
-    for (let r of this.ranges) {
-      let mapped = r.map(changes);
-      if (!mapped)
-        return null;
-      ranges.push(mapped);
-    }
-    return new _ActiveSnippet(ranges, this.active);
-  }
-  selectionInsideField(sel) {
-    return sel.ranges.every((range) => this.ranges.some((r) => r.field == this.active && r.from <= range.from && r.to >= range.to));
-  }
-};
-var setActive = /* @__PURE__ */ StateEffect.define({
-  map(value, changes) {
-    return value && value.map(changes);
-  }
-});
-var moveToField = /* @__PURE__ */ StateEffect.define();
-var snippetState = /* @__PURE__ */ StateField.define({
-  create() {
-    return null;
-  },
-  update(value, tr2) {
-    for (let effect of tr2.effects) {
-      if (effect.is(setActive))
-        return effect.value;
-      if (effect.is(moveToField) && value)
-        return new ActiveSnippet(value.ranges, effect.value);
-    }
-    if (value && tr2.docChanged)
-      value = value.map(tr2.changes);
-    if (value && tr2.selection && !value.selectionInsideField(tr2.selection))
-      value = null;
-    return value;
-  },
-  provide: (f) => EditorView.decorations.from(f, (val) => val ? val.deco : Decoration.none)
-});
-function fieldSelection(ranges, field) {
-  return EditorSelection.create(ranges.filter((r) => r.field == field).map((r) => EditorSelection.range(r.from, r.to)));
-}
-function snippet(template) {
-  let snippet2 = Snippet.parse(template);
-  return (editor, completion, from, to) => {
-    let { text, ranges } = snippet2.instantiate(editor.state, from);
-    let { main } = editor.state.selection;
-    let spec = {
-      changes: { from, to: to == main.from ? main.to : to, insert: Text.of(text) },
-      scrollIntoView: true,
-      annotations: completion ? [pickedCompletion.of(completion), Transaction.userEvent.of("input.complete")] : void 0
-    };
-    if (ranges.length)
-      spec.selection = fieldSelection(ranges, 0);
-    if (ranges.some((r) => r.field > 0)) {
-      let active = new ActiveSnippet(ranges, 0);
-      let effects = spec.effects = [setActive.of(active)];
-      if (editor.state.field(snippetState, false) === void 0)
-        effects.push(StateEffect.appendConfig.of([snippetState, addSnippetKeymap, snippetPointerHandler, baseTheme4]));
-    }
-    editor.dispatch(editor.state.update(spec));
-  };
-}
-function moveField(dir) {
-  return ({ state, dispatch }) => {
-    let active = state.field(snippetState, false);
-    if (!active || dir < 0 && active.active == 0)
-      return false;
-    let next = active.active + dir, last2 = dir > 0 && !active.ranges.some((r) => r.field == next + dir);
-    dispatch(state.update({
-      selection: fieldSelection(active.ranges, next),
-      effects: setActive.of(last2 ? null : new ActiveSnippet(active.ranges, next)),
-      scrollIntoView: true
-    }));
-    return true;
-  };
-}
-var clearSnippet = ({ state, dispatch }) => {
-  let active = state.field(snippetState, false);
-  if (!active)
-    return false;
-  dispatch(state.update({ effects: setActive.of(null) }));
-  return true;
-};
-var nextSnippetField = /* @__PURE__ */ moveField(1);
-var prevSnippetField = /* @__PURE__ */ moveField(-1);
-var defaultSnippetKeymap = [
-  { key: "Tab", run: nextSnippetField, shift: prevSnippetField },
-  { key: "Escape", run: clearSnippet }
-];
-var snippetKeymap = /* @__PURE__ */ Facet.define({
-  combine(maps) {
-    return maps.length ? maps[0] : defaultSnippetKeymap;
-  }
-});
-var addSnippetKeymap = /* @__PURE__ */ Prec.highest(/* @__PURE__ */ keymap.compute([snippetKeymap], (state) => state.facet(snippetKeymap)));
-function snippetCompletion(template, completion) {
-  return { ...completion, apply: snippet(template) };
-}
-var snippetPointerHandler = /* @__PURE__ */ EditorView.domEventHandlers({
-  mousedown(event, view2) {
-    let active = view2.state.field(snippetState, false), pos;
-    if (!active || (pos = view2.posAtCoords({ x: event.clientX, y: event.clientY })) == null)
-      return false;
-    let match = active.ranges.find((r) => r.from <= pos && r.to >= pos);
-    if (!match || match.field == active.active)
-      return false;
-    view2.dispatch({
-      selection: fieldSelection(active.ranges, match.field),
-      effects: setActive.of(active.ranges.some((r) => r.field > match.field) ? new ActiveSnippet(active.ranges, match.field) : null),
-      scrollIntoView: true
-    });
-    return true;
-  }
-});
-var defaults2 = {
-  brackets: ["(", "[", "{", "'", '"'],
-  before: ")]}:;>",
-  stringPrefixes: []
-};
-var closeBracketEffect = /* @__PURE__ */ StateEffect.define({
-  map(value, mapping) {
-    let mapped = mapping.mapPos(value, -1, MapMode.TrackAfter);
-    return mapped == null ? void 0 : mapped;
-  }
-});
-var closedBracket = /* @__PURE__ */ new class extends RangeValue {
-}();
-closedBracket.startSide = 1;
-closedBracket.endSide = -1;
-var bracketState = /* @__PURE__ */ StateField.define({
-  create() {
-    return RangeSet.empty;
-  },
-  update(value, tr2) {
-    value = value.map(tr2.changes);
-    if (tr2.selection) {
-      let line = tr2.state.doc.lineAt(tr2.selection.main.head);
-      value = value.update({ filter: (from) => from >= line.from && from <= line.to });
-    }
-    for (let effect of tr2.effects)
-      if (effect.is(closeBracketEffect))
-        value = value.update({ add: [closedBracket.range(effect.value, effect.value + 1)] });
-    return value;
-  }
-});
-function closeBrackets() {
-  return [inputHandler2, bracketState];
-}
-var definedClosing = "()[]{}<>\xAB\xBB\xBB\xAB\uFF3B\uFF3D\uFF5B\uFF5D";
-function closing(ch) {
-  for (let i = 0; i < definedClosing.length; i += 2)
-    if (definedClosing.charCodeAt(i) == ch)
-      return definedClosing.charAt(i + 1);
-  return fromCodePoint(ch < 128 ? ch : ch + 1);
-}
-function config(state, pos) {
-  return state.languageDataAt("closeBrackets", pos)[0] || defaults2;
-}
-var android = typeof navigator == "object" && /* @__PURE__ */ /Android\b/.test(navigator.userAgent);
-var inputHandler2 = /* @__PURE__ */ EditorView.inputHandler.of((view2, from, to, insert2) => {
-  if ((android ? view2.composing : view2.compositionStarted) || view2.state.readOnly)
-    return false;
-  let sel = view2.state.selection.main;
-  if (insert2.length > 2 || insert2.length == 2 && codePointSize2(codePointAt2(insert2, 0)) == 1 || from != sel.from || to != sel.to)
-    return false;
-  let tr2 = insertBracket(view2.state, insert2);
-  if (!tr2)
-    return false;
-  view2.dispatch(tr2);
-  return true;
-});
-var deleteBracketPair = ({ state, dispatch }) => {
-  if (state.readOnly)
-    return false;
-  let conf = config(state, state.selection.main.head);
-  let tokens = conf.brackets || defaults2.brackets;
-  let dont = null, changes = state.changeByRange((range) => {
-    if (range.empty) {
-      let before = prevChar(state.doc, range.head);
-      for (let token of tokens) {
-        if (token == before && nextChar(state.doc, range.head) == closing(codePointAt2(token, 0)))
-          return {
-            changes: { from: range.head - token.length, to: range.head + token.length },
-            range: EditorSelection.cursor(range.head - token.length)
-          };
-      }
-    }
-    return { range: dont = range };
-  });
-  if (!dont)
-    dispatch(state.update(changes, { scrollIntoView: true, userEvent: "delete.backward" }));
-  return !dont;
-};
-var closeBracketsKeymap = [
-  { key: "Backspace", run: deleteBracketPair }
-];
-function insertBracket(state, bracket2) {
-  let conf = config(state, state.selection.main.head);
-  let tokens = conf.brackets || defaults2.brackets;
-  for (let tok of tokens) {
-    let closed = closing(codePointAt2(tok, 0));
-    if (bracket2 == tok)
-      return closed == tok ? handleSame(state, tok, tokens.indexOf(tok + tok + tok) > -1, conf) : handleOpen(state, tok, closed, conf.before || defaults2.before);
-    if (bracket2 == closed && closedBracketAt(state, state.selection.main.from))
-      return handleClose(state, tok, closed);
-  }
-  return null;
-}
-function closedBracketAt(state, pos) {
-  let found = false;
-  state.field(bracketState).between(0, state.doc.length, (from) => {
-    if (from == pos)
-      found = true;
-  });
-  return found;
-}
-function nextChar(doc3, pos) {
-  let next = doc3.sliceString(pos, pos + 2);
-  return next.slice(0, codePointSize2(codePointAt2(next, 0)));
-}
-function prevChar(doc3, pos) {
-  let prev = doc3.sliceString(pos - 2, pos);
-  return codePointSize2(codePointAt2(prev, 0)) == prev.length ? prev : prev.slice(1);
-}
-function handleOpen(state, open, close, closeBefore) {
-  let dont = null, changes = state.changeByRange((range) => {
-    if (!range.empty)
-      return {
-        changes: [{ insert: open, from: range.from }, { insert: close, from: range.to }],
-        effects: closeBracketEffect.of(range.to + open.length),
-        range: EditorSelection.range(range.anchor + open.length, range.head + open.length)
-      };
-    let next = nextChar(state.doc, range.head);
-    if (!next || /\s/.test(next) || closeBefore.indexOf(next) > -1)
-      return {
-        changes: { insert: open + close, from: range.head },
-        effects: closeBracketEffect.of(range.head + open.length),
-        range: EditorSelection.cursor(range.head + open.length)
-      };
-    return { range: dont = range };
-  });
-  return dont ? null : state.update(changes, {
-    scrollIntoView: true,
-    userEvent: "input.type"
-  });
-}
-function handleClose(state, _open, close) {
-  let dont = null, changes = state.changeByRange((range) => {
-    if (range.empty && nextChar(state.doc, range.head) == close)
-      return {
-        changes: { from: range.head, to: range.head + close.length, insert: close },
-        range: EditorSelection.cursor(range.head + close.length)
-      };
-    return dont = { range };
-  });
-  return dont ? null : state.update(changes, {
-    scrollIntoView: true,
-    userEvent: "input.type"
-  });
-}
-function handleSame(state, token, allowTriple, config2) {
-  let stringPrefixes = config2.stringPrefixes || defaults2.stringPrefixes;
-  let dont = null, changes = state.changeByRange((range) => {
-    if (!range.empty)
-      return {
-        changes: [{ insert: token, from: range.from }, { insert: token, from: range.to }],
-        effects: closeBracketEffect.of(range.to + token.length),
-        range: EditorSelection.range(range.anchor + token.length, range.head + token.length)
-      };
-    let pos = range.head, next = nextChar(state.doc, pos), start2;
-    if (next == token) {
-      if (nodeStart(state, pos)) {
-        return {
-          changes: { insert: token + token, from: pos },
-          effects: closeBracketEffect.of(pos + token.length),
-          range: EditorSelection.cursor(pos + token.length)
-        };
-      } else if (closedBracketAt(state, pos)) {
-        let isTriple = allowTriple && state.sliceDoc(pos, pos + token.length * 3) == token + token + token;
-        let content3 = isTriple ? token + token + token : token;
-        return {
-          changes: { from: pos, to: pos + content3.length, insert: content3 },
-          range: EditorSelection.cursor(pos + content3.length)
-        };
-      }
-    } else if (allowTriple && state.sliceDoc(pos - 2 * token.length, pos) == token + token && (start2 = canStartStringAt(state, pos - 2 * token.length, stringPrefixes)) > -1 && nodeStart(state, start2)) {
-      return {
-        changes: { insert: token + token + token + token, from: pos },
-        effects: closeBracketEffect.of(pos + token.length),
-        range: EditorSelection.cursor(pos + token.length)
-      };
-    } else if (state.charCategorizer(pos)(next) != CharCategory.Word) {
-      if (canStartStringAt(state, pos, stringPrefixes) > -1 && !probablyInString(state, pos, token, stringPrefixes))
-        return {
-          changes: { insert: token + token, from: pos },
-          effects: closeBracketEffect.of(pos + token.length),
-          range: EditorSelection.cursor(pos + token.length)
-        };
-    }
-    return { range: dont = range };
-  });
-  return dont ? null : state.update(changes, {
-    scrollIntoView: true,
-    userEvent: "input.type"
-  });
-}
-function nodeStart(state, pos) {
-  let tree = syntaxTree(state).resolveInner(pos + 1);
-  return tree.parent && tree.from == pos;
-}
-function probablyInString(state, pos, quoteToken, prefixes) {
-  let node2 = syntaxTree(state).resolveInner(pos, -1);
-  let maxPrefix = prefixes.reduce((m, p) => Math.max(m, p.length), 0);
-  for (let i = 0; i < 5; i++) {
-    let start2 = state.sliceDoc(node2.from, Math.min(node2.to, node2.from + quoteToken.length + maxPrefix));
-    let quotePos = start2.indexOf(quoteToken);
-    if (!quotePos || quotePos > -1 && prefixes.indexOf(start2.slice(0, quotePos)) > -1) {
-      let first = node2.firstChild;
-      while (first && first.from == node2.from && first.to - first.from > quoteToken.length + quotePos) {
-        if (state.sliceDoc(first.to - quoteToken.length, first.to) == quoteToken)
-          return false;
-        first = first.firstChild;
-      }
-      return true;
-    }
-    let parent = node2.to == pos && node2.parent;
-    if (!parent)
-      break;
-    node2 = parent;
-  }
-  return false;
-}
-function canStartStringAt(state, pos, prefixes) {
-  let charCat = state.charCategorizer(pos);
-  if (charCat(state.sliceDoc(pos - 1, pos)) != CharCategory.Word)
-    return pos;
-  for (let prefix of prefixes) {
-    let start2 = pos - prefix.length;
-    if (state.sliceDoc(start2, pos) == prefix && charCat(state.sliceDoc(start2 - 1, start2)) != CharCategory.Word)
-      return start2;
-  }
-  return -1;
-}
-function autocompletion(config2 = {}) {
-  return [
-    commitCharacters,
-    completionState,
-    completionConfig.of(config2),
-    completionPlugin,
-    completionKeymapExt,
-    baseTheme4
-  ];
-}
-var completionKeymap = [
-  { key: "Ctrl-Space", run: startCompletion },
-  { mac: "Alt-`", run: startCompletion },
-  { mac: "Alt-i", run: startCompletion },
-  { key: "Escape", run: closeCompletion },
-  { key: "ArrowDown", run: /* @__PURE__ */ moveCompletionSelection(true) },
-  { key: "ArrowUp", run: /* @__PURE__ */ moveCompletionSelection(false) },
-  { key: "PageDown", run: /* @__PURE__ */ moveCompletionSelection(true, "page") },
-  { key: "PageUp", run: /* @__PURE__ */ moveCompletionSelection(false, "page") },
-  { key: "Enter", run: acceptCompletion }
-];
-var completionKeymapExt = /* @__PURE__ */ Prec.highest(/* @__PURE__ */ keymap.computeN([completionConfig], (state) => state.facet(completionConfig).defaultKeymap ? [completionKeymap] : []));
 
 // node_modules/@codemirror/lint/dist/index.js
 var SelectedDiagnostic = class {
@@ -24067,9 +24067,9 @@ var InputStream = class {
   /**
   @internal
   */
-  resolveOffset(offset, assoc) {
+  resolveOffset(offset2, assoc) {
     let range = this.range, index = this.rangeIndex;
-    let pos = this.pos + offset;
+    let pos = this.pos + offset2;
     while (pos < range.from) {
       if (!index)
         return null;
@@ -24108,13 +24108,13 @@ var InputStream = class {
   cause invalid reparses when looking backward more than 25 code
   units, since the library does not track lookbehind.
   */
-  peek(offset) {
-    let idx = this.chunkOff + offset, pos, result;
+  peek(offset2) {
+    let idx = this.chunkOff + offset2, pos, result;
     if (idx >= 0 && idx < this.chunk.length) {
-      pos = this.pos + offset;
+      pos = this.pos + offset2;
       result = this.chunk.charCodeAt(idx);
     } else {
-      let resolved = this.resolveOffset(offset, 1);
+      let resolved = this.resolveOffset(offset2, 1);
       if (resolved == null)
         return -1;
       pos = resolved;
@@ -25440,14 +25440,14 @@ function nameChar(ch) {
 var cachedName = null;
 var cachedInput = null;
 var cachedPos = 0;
-function tagNameAfter(input, offset) {
-  let pos = input.pos + offset;
+function tagNameAfter(input, offset2) {
+  let pos = input.pos + offset2;
   if (cachedPos == pos && cachedInput == input) return cachedName;
-  let next = input.peek(offset), name2 = "";
+  let next = input.peek(offset2), name2 = "";
   for (; ; ) {
     if (!nameChar(next)) break;
     name2 += String.fromCharCode(next);
-    next = input.peek(++offset);
+    next = input.peek(++offset2);
   }
   cachedInput = input;
   cachedPos = pos;
@@ -30643,16 +30643,16 @@ function appendCode(parent, text, language3 = "") {
     code.textContent = text;
     return;
   }
-  let offset = 0;
+  let offset2 = 0;
   highlightTree(parser8.parse(text), [classHighlighter, memberHighlighter], (from, to, classes) => {
-    if (from > offset) code.append(text.slice(offset, from));
+    if (from > offset2) code.append(text.slice(offset2, from));
     const span = document.createElement("span");
     span.className = classes;
     span.textContent = text.slice(from, to);
     code.append(span);
-    offset = to;
+    offset2 = to;
   });
-  code.append(text.slice(offset));
+  code.append(text.slice(offset2));
 }
 function appendText2(parent, text, tokens) {
   if (tokens) appendTokens(parent, tokens);
@@ -30744,8 +30744,8 @@ var HoverFlight = class {
 var hoverFlight = ViewPlugin.fromClass(HoverFlight, { eventHandlers: {
   mousemove(event, editor) {
     if (!this.pending) return;
-    const offset = editor.posAtCoords({ x: event.clientX, y: event.clientY });
-    if (offset === null || offset < this.pending.from || offset > this.pending.to) this.cancel();
+    const offset2 = editor.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (offset2 === null || offset2 < this.pending.from || offset2 > this.pending.to) this.cancel();
   },
   mouseleave() {
     this.cancel();
@@ -30761,10 +30761,10 @@ function dismissSymbolHover(view2) {
   return true;
 }
 function symbolHover(lookup) {
-  return [hoverFlight, hoverTooltip(async (editor, offset, side) => {
-    const word = editor.state.wordAt(offset);
+  return [hoverFlight, hoverTooltip(async (editor, offset2, side) => {
+    const word = editor.state.wordAt(offset2);
     const flight = editor.plugin(hoverFlight);
-    if (!word || !flight || side < 0 && offset === word.from || side > 0 && offset === word.to) return null;
+    if (!word || !flight || side < 0 && offset2 === word.from || side > 0 && offset2 === word.to) return null;
     flight.cancel();
     const pending = { from: word.from, to: word.to, controller: new AbortController() };
     flight.pending = pending;
@@ -30780,6 +30780,66 @@ function symbolHover(lookup) {
       if (flight.pending === pending) flight.pending = void 0;
     }
   }, { hoverTime: 350, hideOnChange: true })];
+}
+
+// editor/symbol-completion.ts
+var kinds = { 2: "method", 3: "function", 4: "function", 5: "property", 6: "variable", 7: "class", 8: "interface", 9: "namespace", 10: "property", 13: "enum", 14: "keyword", 21: "constant", 25: "type" };
+function offset(doc3, { line, character }) {
+  if (!Number.isInteger(line) || line < 0 || line >= doc3.lines || !Number.isInteger(character) || character < 0) return void 0;
+  const row = doc3.line(line + 1);
+  return character <= row.length ? row.from + character : void 0;
+}
+function symbolCompletion(lookup) {
+  return autocompletion({ override: [async (context) => {
+    const { state, pos } = context;
+    if (state.readOnly || state.selection.ranges.length !== 1 || !state.selection.main.empty) return null;
+    const { doc: doc3 } = state;
+    const prefix = context.matchBefore(/[$\p{ID_Continue}]+$/u);
+    const previous = doc3.sliceString(Math.max(0, pos - 1), pos);
+    const triggerCharacter = !context.explicit && /[.<:@]/.test(previous) ? previous : void 0;
+    if (!prefix && !triggerCharacter && !context.explicit) return null;
+    const line = doc3.lineAt(pos);
+    const controller = new AbortController();
+    context.addEventListener("abort", () => controller.abort(), { onDocChange: true });
+    let items;
+    try {
+      items = await lookup({ position: { line: line.number - 1, character: pos - line.from }, triggerCharacter }, controller.signal);
+    } catch {
+      return null;
+    }
+    if (context.aborted || !items.length) return null;
+    const from = prefix?.from ?? pos;
+    const options = [];
+    for (const item of items) {
+      const start2 = item.range ? offset(doc3, item.range.start) : from;
+      const end = item.range ? offset(doc3, item.range.end) : pos;
+      if (start2 === void 0 || end === void 0 || start2 > pos || end < pos) continue;
+      const edits = [{ from: start2, to: end, insert: item.insertText }];
+      for (const edit of item.additionalTextEdits ?? []) {
+        const from2 = offset(doc3, edit.range.start);
+        const to = offset(doc3, edit.range.end);
+        if (from2 === void 0 || to === void 0 || from2 > to) break;
+        edits.push({ from: from2, to, insert: edit.newText });
+      }
+      if (edits.length !== 1 + (item.additionalTextEdits?.length ?? 0)) continue;
+      edits.sort((a4, b) => a4.from - b.from || a4.to - b.to);
+      if (edits.some((edit, index) => index > 0 && edits[index - 1].to > edit.from)) continue;
+      const leading = start2 < from ? doc3.sliceString(start2, from) : "";
+      const label = item.filterText?.startsWith(leading) ? item.filterText.slice(leading.length) : item.filterText ?? item.label;
+      options.push({
+        label,
+        displayLabel: item.label,
+        detail: item.detail,
+        type: item.kind === void 0 ? void 0 : kinds[item.kind],
+        apply(view2, completion) {
+          if (view2.state.doc !== doc3 || view2.state.readOnly || view2.state.selection.main.head !== pos) return;
+          const changes = view2.state.changes(edits);
+          view2.dispatch({ changes, selection: { anchor: changes.mapPos(end, 1) }, annotations: pickedCompletion.of(completion), userEvent: "input.complete" });
+        }
+      });
+    }
+    return options.length ? { from, options } : null;
+  }] });
 }
 
 // src/candidates.ts
@@ -31007,8 +31067,8 @@ var TargetPicker = class {
       else this.previewView = new EditorView({ parent: this.previewHost, state });
       const point = source.range.start;
       const line = this.previewView.state.doc.line(Math.max(1, Math.min(this.previewView.state.doc.lines, point.line + 1)));
-      const offset = line.from + Math.min(line.length, point.character);
-      this.previewView.dispatch({ selection: { anchor: offset }, effects: EditorView.scrollIntoView(offset, { y: "center" }) });
+      const offset2 = line.from + Math.min(line.length, point.character);
+      this.previewView.dispatch({ selection: { anchor: offset2 }, effects: EditorView.scrollIntoView(offset2, { y: "center" }) });
     } catch (error) {
       if (!request2.signal.aborted && !this.closed) this.previewPath.textContent = `Cannot preview: ${error instanceof Error ? error.message : error}`;
     }
@@ -31117,6 +31177,7 @@ var bindingVersion = 0;
 var editMode = new Compartment();
 var languageMode = new Compartment();
 var semanticMode = new Compartment();
+var completionMode = new Compartment();
 var language2 = "java";
 var picker;
 function virtualMode(open) {
@@ -31156,11 +31217,13 @@ var theme2 = EditorView.theme({
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "var(--ui-selected)" },
   "&.cm-focused": { outline: "none" },
   ".cm-panels": { backgroundColor: "var(--orca-card)", color: "var(--orca-foreground)" },
+  ".cm-tooltip-autocomplete": { backgroundColor: "var(--ui-bg)", color: "var(--ui-text)", borderColor: "var(--ui-border)", borderRadius: "5px" },
+  ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "var(--ui-selected)", color: "var(--ui-text)" },
   ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--orca-primary) 30%, transparent)" }
 });
-function position(offset) {
-  const line = view.state.doc.lineAt(offset);
-  return { line: line.number - 1, character: offset - line.from };
+function position(offset2) {
+  const line = view.state.doc.lineAt(offset2);
+  return { line: line.number - 1, character: offset2 - line.from };
 }
 function selection() {
   const selected = view.state.selection.main;
@@ -31170,11 +31233,11 @@ function viewport() {
   return { top: view.scrollDOM.scrollTop, left: view.scrollDOM.scrollLeft };
 }
 function reveal(range, editor = view, scroll, done) {
-  const offset = (point) => {
+  const offset2 = (point) => {
     const line = editor.state.doc.line(Math.max(1, Math.min(editor.state.doc.lines, point.line + 1)));
     return line.from + Math.min(line.length, Math.max(0, point.character));
   };
-  const anchor = offset(range.start), head = offset(range.end);
+  const anchor = offset2(range.start), head = offset2(range.end);
   editor.dispatch({ selection: { anchor, head }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
   editor.requestMeasure({
     read: () => ({ top: editor.lineBlockAt(anchor).top, height: editor.scrollDOM.clientHeight }),
@@ -31217,12 +31280,22 @@ async function hoverAt(position2, signal) {
   const result = await request("hover", { position: position2 }, signal);
   return binding === bindingVersion ? result : null;
 }
+var webCompletion = symbolCompletion(async ({ position: position2, triggerCharacter }, signal) => {
+  if (!connected || connecting || busy || !serverReady) return [];
+  const binding = bindingVersion;
+  if (synchronize !== void 0) await syncDocument();
+  else if (syncInFlight) await syncInFlight;
+  if (!connected || signal.aborted || binding !== bindingVersion) return [];
+  const items = await request("completion", { position: position2, ...triggerCharacter ? { triggerCharacter } : {} }, signal);
+  return binding === bindingVersion ? items : [];
+});
 function createState(text) {
   return EditorState.create({
     doc: text,
     extensions: [
       languageMode.of(codeEditor(language2)),
       semanticMode.of([]),
+      completionMode.of([]),
       theme2,
       editMode.of(EditorState.readOnly.of(doc2.readOnly)),
       EditorView.contentAttributes.of({ "aria-label": "Code", spellcheck: "false" }),
@@ -31282,7 +31355,7 @@ function createState(text) {
           return true;
         } },
         { key: "Escape", run: (editor) => {
-          if (!dismissSymbolHover(editor)) closeResults();
+          if (!closeCompletion(editor) && !dismissSymbolHover(editor)) closeResults();
           return true;
         } }
       ])),
@@ -31314,6 +31387,7 @@ var view = new EditorView({ parent: element("editor"), state: createState(doc2.v
 marks2.view = Math.round(performance.now());
 doc2.onReplace((text) => {
   picker?.close();
+  closeCompletion(view);
   dismissSymbolHover(view);
   activeRequest?.abort();
   activeRequest = void 0;
@@ -31373,7 +31447,11 @@ async function connect(chosenPath) {
     view.dispatch({ effects: languageMode.reconfigure(codeEditor(language2)) });
     view.dispatch({ effects: semanticMode.reconfigure(language2 === "java" ? semanticHighlighting((text, signal) => request("semantic", { text }, signal)) : []) });
     const librarySource = /[\\/]\.orcaj[\\/]sources[\\/]/.test(result.path);
-    view.dispatch({ effects: editMode.reconfigure(EditorState.readOnly.of(doc2.readOnly || librarySource)) });
+    const readOnly2 = doc2.readOnly || librarySource;
+    view.dispatch({ effects: [
+      editMode.reconfigure(EditorState.readOnly.of(readOnly2)),
+      completionMode.reconfigure(!readOnly2 && ["typescript", "tsx", "javascript", "jsx", "vue"].includes(language2) ? webCompletion : [])
+    ] });
     element("language-name").textContent = librarySource ? `${languageName(language2)} \xB7 read-only` : languageName(language2);
     connected = true;
     enabled();

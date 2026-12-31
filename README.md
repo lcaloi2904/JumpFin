@@ -12,6 +12,7 @@ IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementatio
 - Library and JDK classes open as real read-only tabs, written under `<workspace>/.orcaj/sources` (excluded from Git through `.git/info/exclude`).
 - Ctrl/Cmd hover underlines resolvable symbols, a loading bar in the footer, and a palette that follows Orca's theme.
 - In **OrcaJ Hover Dev**, pausing over a TypeScript, JavaScript or Vue symbol shows its signature and documentation. Choose this editor in the view switcher; it does not replace the default. `Esc` closes the tooltip and Ctrl/Cmd+Click still goes to the definition.
+- In the same editor, TypeScript, JavaScript and Vue suggestions use your current edits, even before you save. Type a member access such as `user.` or press `Ctrl+Space`, then use the arrow keys and `Enter` to pick a suggestion or `Esc` to dismiss it.
 - Speed: a shared Java server that survives Orca stopping the plugin (reconnects in milliseconds) and new editor tabs in about half a second.
 - Pinned SHA-256 for every runtime download, a filtered environment for child processes, hardened Git calls, and validated settings.
 
