@@ -8,6 +8,7 @@
 
 # Notas locales (no se suben)
 /PROMPT-INICIO.md
+/plans/journals/
 
 # dist/ is committed: Orca installs plugins straight from the Git tag.
 # Only the unpacked development copy of the Vue/TS runtime stays out (releases download it from npm).
