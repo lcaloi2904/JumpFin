@@ -1,6 +1,6 @@
-# OrcaJ IntelliSense
+# Orca IntelliSense
 
-![OrcaJ IntelliSense](assets/cover.png)
+![Orca IntelliSense](assets/cover.png)
 
 IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementations, references, file search and back/forward, for Java (Spring, Maven/Gradle, Lombok), TypeScript/JavaScript and Vue. The web editor also offers semantic hover and autocomplete.
 
@@ -18,7 +18,7 @@ IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementatio
 
 ## Install
 
-Run `orca plugin install lcaloi2904/OrcaJ@main` to install **OrcaJ IntelliSense** from this fork.
+Run `orca plugin install lcaloi2904/OrcaJ@main` to install **Orca IntelliSense** from this fork.
 
 ## Good to know before installing
 
@@ -49,7 +49,7 @@ Edit code and use semantic navigation in Java, Vue, JavaScript and TypeScript fi
 
 ## Git Commit Reading
 
-In the tab bar's "+" menu, choose "OrcaJ IntelliSense Commit Review". Select a Git repository in the current workspace, enter a commit hash or reference, and click "View commit". The file list contains only the changes of this commit relative to its first parent; the left side is the parent commit and the right side is this commit. For a root commit the left side is empty; additions, deletions and renames keep their respective left and right paths.
+In the tab bar's "+" menu, choose "Orca IntelliSense Commit Review". Select a Git repository in the current workspace, enter a commit hash or reference, and click "View commit". The file list contains only the changes of this commit relative to its first parent; the left side is the parent commit and the right side is this commit. For a root commit the left side is empty; additions, deletions and renames keep their respective left and right paths.
 
 Both sides of the reader are read-only and support previous/next change and collapsing unchanged regions. Java classes, methods, fields, parameters, local variables, constants and annotations get distinct colors; semantic coloring is layered on once the language service is ready. Cmd/Ctrl+B, F12 or Cmd/Ctrl+click previews the definition from the same version, and Esc closes it. When there are several definitions, switch between them with the candidate selector at the top of the preview.
 
@@ -65,7 +65,7 @@ For native Git diffs, choose **JumpLens One Dark** or **JumpLens IDEA Dark** und
 
 ## Usage
 
-Open a `.java`, `.vue`, `.ts`, `.tsx`, `.js` or `.jsx` file in the workspace and choose the "OrcaJ IntelliSense" view on the file tab. The module extensions `.mjs`, `.cjs`, `.mts` and `.cts` are supported as well.
+Open a `.java`, `.vue`, `.ts`, `.tsx`, `.js` or `.jsx` file in the workspace and choose the "Orca IntelliSense" view on the file tab. The module extensions `.mjs`, `.cjs`, `.mts` and `.cts` are supported as well.
 
 The toolbar provides back, forward, definition, implementation, references and file search. "More actions" contains go to type, definition preview and reconnect language service. The candidate window uses ShiftLens's compact search bar, full-width selection state and left/right split layout.
 

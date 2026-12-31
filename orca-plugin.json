@@ -1,13 +1,13 @@
 {
   "manifestVersion": 2,
   "id": "orcaj",
-  "name": "OrcaJ IntelliSense",
+  "name": "Orca IntelliSense",
   "version": "0.6.0",
   "description": "IntelliJ-style navigation for Java, TypeScript, JavaScript and Vue, plus type-aware autocomplete and hover documentation for web languages. Includes Spring navigation and a side-by-side Git commit reader.",
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "OrcaJ: IntelliJ-style code navigation for Orca, with the implementations picker open next to the code"
+    "alt": "Orca IntelliSense: code navigation with the implementations picker open next to the code"
   },
   "screenshots": [
     {
@@ -22,7 +22,7 @@
     },
     {
       "path": "assets/screenshots/1-editor.png",
-      "alt": "A Spring service with Lombok open in the OrcaJ editor, with navigation buttons and the connected status bar",
+      "alt": "A Spring service with Lombok open in the Orca IntelliSense editor, with navigation buttons and the connected status bar",
       "caption": "Spring and Lombok aware, through Eclipse JDT LS"
     },
     {
@@ -57,7 +57,7 @@
     "customEditors": [
       {
         "id": "code-navigation",
-        "title": "OrcaJ IntelliSense",
+        "title": "Orca IntelliSense",
         "extensions": [
           ".java",
           ".vue",
@@ -76,7 +76,7 @@
       },
       {
         "id": "commit-review",
-        "title": "OrcaJ IntelliSense Commit Review",
+        "title": "Orca IntelliSense Commit Review",
         "extensions": [
           ".jumplens-review"
         ],
@@ -135,7 +135,7 @@
     "newFiles": [
       {
         "id": "commit-review",
-        "title": "OrcaJ IntelliSense Commit Review",
+        "title": "Orca IntelliSense Commit Review",
         "extension": ".jumplens-review",
         "template": "dist/review-template.json"
       }
