@@ -12,7 +12,7 @@ IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementatio
 - Library and JDK classes open as real read-only tabs, written under `<workspace>/.orcaj/sources` (excluded from Git through `.git/info/exclude`).
 - Ctrl/Cmd hover underlines resolvable symbols, a loading bar in the footer, and a palette that follows Orca's theme.
 - Hover over a TypeScript, JavaScript or Vue symbol to see its signature, documentation and examples without leaving the editor. Press `Esc` to dismiss the tooltip, or Ctrl/Cmd+Click to jump to the definition.
-- Type a member access such as `user.` or press `Ctrl+Space` for TypeScript, JavaScript or Vue suggestions, including in Vue templates. Suggestions use your unsaved changes. Use the arrow keys and `Enter` to accept, or `Esc` to dismiss.
+- Start typing a keyword such as `cons` in TypeScript, JavaScript or a Vue `<script>` block to see `const`, even before trusting the workspace or while the language service starts. In a trusted workspace, typing also suggests matching symbols and members, including in Vue templates, using your unsaved changes. Press `Ctrl+Space` to open suggestions manually, use the arrow keys and `Enter` to accept, or press `Esc` to dismiss.
 - Speed: a shared Java server that survives Orca stopping the plugin (reconnects in milliseconds) and new editor tabs in about half a second.
 - Pinned SHA-256 for every runtime download, a filtered environment for child processes, hardened Git calls, and validated settings.
 
@@ -25,7 +25,7 @@ Run `orca plugin install lcaloi2904/JumpFin@main` to install **JumpFin** from th
 ## Good to know before installing
 
 - **It runs with your user account** (`trusted-worker`), like any Orca plugin with its own process.
-- **Trust workspace** enables navigation, hover and completion for the displayed local folder until the plugin worker stops. Without approval you can still edit, save and use syntax highlighting. Analysis can execute Maven/Gradle build scripts and Vue compiler plugins under your account. Only approve code you trust.
+- **Trust workspace** enables navigation, hover and semantic completion for the displayed local folder until the plugin worker stops. Without approval you can still edit, save, use syntax highlighting and get local keyword suggestions. Analysis can execute Maven/Gradle build scripts and Vue compiler plugins under your account. Only approve code you trust.
 - **Trust this diff** enables historical analysis separately for the displayed commit and its first parent. Without approval you can read the diff and move between changes. Loading a commit resets approval. Saved review files cannot select a different workspace.
 - External source previews and library tabs are limited to installed dependencies and Java/TypeScript runtimes. Source reads are capped at 8 MiB per file. In large reference lists, select a result to load its preview if it has no inline signature.
 - **Vue, TypeScript and JavaScript analysis on Orca's Bun worker** requires Node.js on the Orca application's `PATH`. If you install Node.js while Orca is open, restart Orca so it picks up the updated `PATH`. Java analysis does not use Node.js.

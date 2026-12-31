@@ -1,6 +1,7 @@
 import { autocompletion, pickedCompletion, type Completion } from '@codemirror/autocomplete';
 import type { Text } from '@codemirror/state';
 import type { CompletionQuery, CompletionSuggestion, Position } from '../src/types';
+import { completionWord, keywordCompletion } from './keyword-completion';
 
 const kinds: Record<number, string> = { 2: 'method', 3: 'function', 4: 'function', 5: 'property', 6: 'variable', 7: 'class', 8: 'interface', 9: 'namespace', 10: 'property', 13: 'enum', 14: 'keyword', 21: 'constant', 25: 'type' };
 
@@ -11,11 +12,12 @@ function offset(doc: Text, { line, character }: Position): number | undefined {
 }
 
 export function symbolCompletion(lookup: (query: CompletionQuery, signal: AbortSignal) => Promise<CompletionSuggestion[]>) {
-  return autocompletion({ override: [async (context) => {
+  // Keep local and semantic sources separate so a slow server cannot hold up the keyword list.
+  return autocompletion({ override: [keywordCompletion, async (context) => {
     const { state, pos } = context;
     if (state.readOnly || state.selection.ranges.length !== 1 || !state.selection.main.empty) return null;
     const { doc } = state;
-    const prefix = context.matchBefore(/[$\p{ID_Continue}]+$/u);
+    const prefix = context.matchBefore(completionWord);
     const previous = doc.sliceString(Math.max(0, pos - 1), pos);
     const triggerCharacter = !context.explicit && /[.<:@]/.test(previous) ? previous : undefined;
     if (!prefix && !triggerCharacter && !context.explicit) return null;
@@ -32,7 +34,11 @@ export function symbolCompletion(lookup: (query: CompletionQuery, signal: AbortS
     if (context.aborted || !items.length) return null;
     const from = prefix?.from ?? pos;
     const options: Completion[] = [];
+    const local = keywordCompletion(context);
     for (const item of items) {
+      if (item.kind === 14 && item.insertText === item.label && !item.additionalTextEdits?.length
+        && (!item.filterText || item.filterText === item.label)
+        && local?.options.some((keyword) => keyword.label === item.label)) continue;
       const start = item.range ? offset(doc, item.range.start) : from;
       const end = item.range ? offset(doc, item.range.end) : pos;
       if (start === undefined || end === undefined || start > pos || end < pos) continue;

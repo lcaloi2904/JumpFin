@@ -159,11 +159,12 @@ const webCompletion = symbolCompletion(async ({ position, triggerCharacter }, si
   const items = await request<CompletionSuggestion[]>('completion', { position, ...(triggerCharacter ? { triggerCharacter } : {}) }, signal);
   return binding === bindingVersion ? items : [];
 });
+const webCompletionLanguages: readonly CodeLanguage[] = ['typescript', 'tsx', 'javascript', 'jsx', 'vue'];
 
 function createState(text: string): EditorState {
   return EditorState.create({
     doc: text,
-    extensions: [languageMode.of(codeEditor(language)), semanticMode.of([]), completionMode.of([]), theme, editMode.of(EditorState.readOnly.of(doc.readOnly)),
+    extensions: [languageMode.of(codeEditor(language)), semanticMode.of([]), completionMode.of(webCompletionLanguages.includes(language) ? webCompletion : []), theme, editMode.of(EditorState.readOnly.of(doc.readOnly)),
       EditorView.contentAttributes.of({ 'aria-label': 'Code', spellcheck: 'false' }),
       ctrlLink((from, signal) => connected ? request<{ ok: boolean }>('probe', { position: position(from) }, signal).then((result) => result.ok) : Promise.resolve(false), linkableAt),
       symbolHover(hoverAt),
@@ -274,7 +275,8 @@ async function connect(chosenPath?: string, trustWorkspace?: string): Promise<vo
     const readOnly = doc.readOnly || librarySource;
     view.dispatch({ effects: [
       editMode.reconfigure(EditorState.readOnly.of(readOnly)),
-      completionMode.reconfigure(!restricted && !readOnly && ['typescript', 'tsx', 'javascript', 'jsx', 'vue'].includes(language) ? webCompletion : [])
+      // Local keywords do not need workspace trust. Only a trusted attachment sets connected below.
+      completionMode.reconfigure(webCompletionLanguages.includes(language) ? webCompletion : [])
     ] });
     element('language-name').textContent = librarySource ? `${languageName(language)} · read-only` : languageName(language);
     element('path').textContent = `\u200e${result.path}`;

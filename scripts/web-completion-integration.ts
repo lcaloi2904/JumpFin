@@ -42,13 +42,16 @@ try {
     assert.equal(line.slice(0, start) + suggestion.insertText + line.slice(end), line.replace(member, member + label), `${name} inserts the member without duplicating the dot`);
   }
   const uri = pathToFileURL(path.join(root, 'profile.ts')).href;
+  const prefixText = `${ts}\ncons\n`;
+  const prefixItems = await server.complete(uri, prefixText, at(prefixText, '\ncons'), AbortSignal.timeout(7000));
+  assert(prefixItems.some((item) => item.label === 'console'), 'TypeScript suggests console after a typed cons prefix');
   const typed = ts.replace('displayName', 'displayTitle').replace('profile;', 'profile.displayT;');
   const query = at(typed, 'profile.displayT');
   const items = await server.complete(uri, typed, query, AbortSignal.timeout(7000));
   assert(items.some((item) => item.label === 'displayTitle'), 'explicit completion sees renamed member in the latest unsaved buffer');
   assert(!items.some((item) => item.label === 'displayName'), 'explicit completion never suggests the previous buffer member');
   assert.deepEqual(await server.complete(uri, typed, query, AbortSignal.abort()), [], 'cancelled completion returns no candidates');
-  console.log('PASS: real TypeScript, JavaScript and Vue template completion, unsaved edits, explicit invocation and cancellation');
+  console.log('PASS: real TypeScript, JavaScript and Vue template completion, typed prefixes, unsaved edits, explicit invocation and cancellation');
 } finally {
   server.dispose();
   await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });

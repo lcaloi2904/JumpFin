@@ -30782,6 +30782,56 @@ function symbolHover(lookup) {
   }, { hoverTime: 350, hideOnChange: true })];
 }
 
+// editor/keyword-completion.ts
+var completionWord = /[$\p{ID_Continue}]+$/u;
+var keywords2 = "async await break case catch class const continue debugger default delete do else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof var void while with yield".split(" ").map((label) => ({ label, type: "keyword" }));
+var typescriptKeywords2 = keywords2.concat(
+  "abstract any as asserts boolean declare enum implements infer interface is keyof module namespace never number override private protected public readonly satisfies string symbol type undefined unique unknown".split(" ").map((label) => ({ label, type: "keyword" }))
+);
+var nonCodeTokens = {
+  ".": true,
+  "?.": true,
+  LineComment: true,
+  BlockComment: true,
+  String: true,
+  TemplateString: true,
+  RegExp: true,
+  JSXText: true,
+  JSXIdentifier: true,
+  JSXAttributeValue: true,
+  VariableDefinition: true,
+  TypeDefinition: true,
+  PropertyName: true,
+  PropertyDefinition: true,
+  PrivatePropertyName: true
+};
+function isTypescript(state, script) {
+  if (!script.parent) return state.facet(language)?.name === "typescript";
+  const tag = script.parent.getChild("OpenTag");
+  for (let attr = tag?.getChild("Attribute"); attr?.name === "Attribute"; attr = attr.nextSibling) {
+    const name2 = attr.getChild("AttributeName");
+    const value = attr.getChild("AttributeValue") ?? attr.getChild("UnquotedAttributeValue");
+    if (!name2 || !value) continue;
+    const key = state.doc.sliceString(name2.from, name2.to).toLowerCase();
+    const text = state.doc.sliceString(value.from, value.to).replace(/^['"]|['"]$/g, "");
+    if (key === "lang" && text === "ts" || key === "type" && (text === "text/typescript" || text === "text/typescript-jsx")) return true;
+  }
+  return false;
+}
+function keywordCompletion(context) {
+  const { state, pos, explicit } = context;
+  if (state.readOnly || state.selection.ranges.length !== 1 || !state.selection.main.empty) return null;
+  const prefix = context.matchBefore(completionWord);
+  if (!prefix && (!explicit || context.matchBefore(/\.\s*$/))) return null;
+  let node2 = syntaxTree(state).resolveInner(pos, -1);
+  if (Object.hasOwn(nonCodeTokens, node2.name)) return null;
+  while (!node2.type.isTop && node2.parent) node2 = node2.parent;
+  if (node2.name !== "Script" || node2.parent && node2.parent.name !== "Element") return null;
+  const all = isTypescript(state, node2) ? typescriptKeywords2 : keywords2;
+  const options = prefix ? all.filter((keyword2) => keyword2.label.startsWith(prefix.text)) : all;
+  return options.length ? { from: prefix?.from ?? pos, options } : null;
+}
+
 // editor/symbol-completion.ts
 var kinds = { 2: "method", 3: "function", 4: "function", 5: "property", 6: "variable", 7: "class", 8: "interface", 9: "namespace", 10: "property", 13: "enum", 14: "keyword", 21: "constant", 25: "type" };
 function offset(doc3, { line, character }) {
@@ -30790,11 +30840,11 @@ function offset(doc3, { line, character }) {
   return character <= row.length ? row.from + character : void 0;
 }
 function symbolCompletion(lookup) {
-  return autocompletion({ override: [async (context) => {
+  return autocompletion({ override: [keywordCompletion, async (context) => {
     const { state, pos } = context;
     if (state.readOnly || state.selection.ranges.length !== 1 || !state.selection.main.empty) return null;
     const { doc: doc3 } = state;
-    const prefix = context.matchBefore(/[$\p{ID_Continue}]+$/u);
+    const prefix = context.matchBefore(completionWord);
     const previous = doc3.sliceString(Math.max(0, pos - 1), pos);
     const triggerCharacter = !context.explicit && /[.<:@]/.test(previous) ? previous : void 0;
     if (!prefix && !triggerCharacter && !context.explicit) return null;
@@ -30810,7 +30860,9 @@ function symbolCompletion(lookup) {
     if (context.aborted || !items.length) return null;
     const from = prefix?.from ?? pos;
     const options = [];
+    const local = keywordCompletion(context);
     for (const item of items) {
+      if (item.kind === 14 && item.insertText === item.label && !item.additionalTextEdits?.length && (!item.filterText || item.filterText === item.label) && local?.options.some((keyword2) => keyword2.label === item.label)) continue;
       const start2 = item.range ? offset(doc3, item.range.start) : from;
       const end = item.range ? offset(doc3, item.range.end) : pos;
       if (start2 === void 0 || end === void 0 || start2 > pos || end < pos) continue;
@@ -31282,13 +31334,14 @@ var webCompletion = symbolCompletion(async ({ position: position2, triggerCharac
   const items = await request("completion", { position: position2, ...triggerCharacter ? { triggerCharacter } : {} }, signal);
   return binding === bindingVersion ? items : [];
 });
+var webCompletionLanguages = ["typescript", "tsx", "javascript", "jsx", "vue"];
 function createState(text) {
   return EditorState.create({
     doc: text,
     extensions: [
       languageMode.of(codeEditor(language2)),
       semanticMode.of([]),
-      completionMode.of([]),
+      completionMode.of(webCompletionLanguages.includes(language2) ? webCompletion : []),
       theme2,
       editMode.of(EditorState.readOnly.of(doc2.readOnly)),
       EditorView.contentAttributes.of({ "aria-label": "Code", spellcheck: "false" }),
@@ -31462,7 +31515,8 @@ async function connect(chosenPath, trustWorkspace) {
     const readOnly2 = doc2.readOnly || librarySource;
     view.dispatch({ effects: [
       editMode.reconfigure(EditorState.readOnly.of(readOnly2)),
-      completionMode.reconfigure(!restricted && !readOnly2 && ["typescript", "tsx", "javascript", "jsx", "vue"].includes(language2) ? webCompletion : [])
+      // Local keywords do not need workspace trust. Only a trusted attachment sets connected below.
+      completionMode.reconfigure(webCompletionLanguages.includes(language2) ? webCompletion : [])
     ] });
     element("language-name").textContent = librarySource ? `${languageName(language2)} \xB7 read-only` : languageName(language2);
     element("path").textContent = `\u200E${result.path}`;

@@ -60,6 +60,8 @@ Super methods, inheritance markers and member structure come from [IDEA source n
 
 The navigation editor provides Java, Vue and JS/TS syntax colors, embedded CSS, SCSS and Sass highlighting in Vue, line numbers, code folding, bracket matching and completion, Tab indentation (four spaces for Java, two for frontend languages), search, replace, undo and redo. Saving and external-modification conflicts use Orca's document session.
 
+In editable JS/TS files and Vue scripts, typing opens keyword suggestions even before workspace approval. Once the trusted language service is ready, the same list includes suggestions for symbols and members from the current buffer, including in Vue templates. `Ctrl+Space` opens the list manually; the arrow keys select an item, `Enter` accepts it, and `Esc` closes the list.
+
 ## Acceptance Scenarios
 
 | Scenario | Acceptance result |
