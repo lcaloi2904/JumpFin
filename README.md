@@ -1,23 +1,24 @@
-# OrcaJ
+# OrcaJ IntelliSense
 
-![OrcaJ](assets/cover.png)
+![OrcaJ IntelliSense](assets/cover.png)
 
-IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementations, references, file search and back/forward, for Java (Spring, Maven/Gradle, Lombok), TypeScript/JavaScript and Vue.
+IntelliJ-style code navigation for Orca: Ctrl+Click to definition, implementations, references, file search and back/forward, for Java (Spring, Maven/Gradle, Lombok), TypeScript/JavaScript and Vue. The web editor also offers semantic hover and autocomplete.
 
-> **OrcaJ is an audited fork of [JumpLens](https://github.com/2589195970/JumpLens)** by 2589195970 (MIT license, preserved in `LICENSE`). All credit for the original plugin belongs to its author. See `AUDIT.md` for the security review of the original code and the status of every finding.
+> Based on [OrcaJ](https://github.com/juansarnaude/OrcaJ) by juansarnaude, an audited fork of [JumpLens](https://github.com/2589195970/JumpLens) by 2589195970. The MIT license and original credit are preserved in `LICENSE`. See `AUDIT.md` for the upstream security review.
 
-## What OrcaJ adds
+## Features
 
 - Windows support (the original only worked on macOS/Linux).
 - Library and JDK classes open as real read-only tabs, written under `<workspace>/.orcaj/sources` (excluded from Git through `.git/info/exclude`).
 - Ctrl/Cmd hover underlines resolvable symbols, a loading bar in the footer, and a palette that follows Orca's theme.
 - Hover over a TypeScript, JavaScript or Vue symbol to see its signature, documentation and examples without leaving the editor. Press `Esc` to dismiss the tooltip, or Ctrl/Cmd+Click to jump to the definition.
+- Type a member access such as `user.` or press `Ctrl+Space` for TypeScript, JavaScript or Vue suggestions, including in Vue templates. Suggestions use your unsaved changes. Use the arrow keys and `Enter` to accept, or `Esc` to dismiss.
 - Speed: a shared Java server that survives Orca stopping the plugin (reconnects in milliseconds) and new editor tabs in about half a second.
 - Pinned SHA-256 for every runtime download, a filtered environment for child processes, hardened Git calls, and validated settings.
 
 ## Install
 
-Find **OrcaJ** in Orca's plugin directory, or run `orca plugin install juansarnaude/OrcaJ`.
+Run `orca plugin install lcaloi2904/OrcaJ@main` to install **OrcaJ IntelliSense** from this fork.
 
 ## Good to know before installing
 
@@ -48,7 +49,7 @@ Edit code and use semantic navigation in Java, Vue, JavaScript and TypeScript fi
 
 ## Git Commit Reading
 
-In the tab bar's "+" menu, choose "OrcaJ Commit Reader". Select a Git repository in the current workspace, enter a commit hash or reference, and click "View commit". The file list contains only the changes of this commit relative to its first parent; the left side is the parent commit and the right side is this commit. For a root commit the left side is empty; additions, deletions and renames keep their respective left and right paths.
+In the tab bar's "+" menu, choose "OrcaJ IntelliSense Commit Review". Select a Git repository in the current workspace, enter a commit hash or reference, and click "View commit". The file list contains only the changes of this commit relative to its first parent; the left side is the parent commit and the right side is this commit. For a root commit the left side is empty; additions, deletions and renames keep their respective left and right paths.
 
 Both sides of the reader are read-only and support previous/next change and collapsing unchanged regions. Java classes, methods, fields, parameters, local variables, constants and annotations get distinct colors; semantic coloring is layered on once the language service is ready. Cmd/Ctrl+B, F12 or Cmd/Ctrl+click previews the definition from the same version, and Esc closes it. When there are several definitions, switch between them with the candidate selector at the top of the preview.
 
@@ -64,7 +65,7 @@ For native Git diffs, choose **JumpLens One Dark** or **JumpLens IDEA Dark** und
 
 ## Usage
 
-Open a `.java`, `.vue`, `.ts`, `.tsx`, `.js` or `.jsx` file in the workspace and choose the "JumpLens" view on the file tab. The module extensions `.mjs`, `.cjs`, `.mts` and `.cts` are supported as well.
+Open a `.java`, `.vue`, `.ts`, `.tsx`, `.js` or `.jsx` file in the workspace and choose the "OrcaJ IntelliSense" view on the file tab. The module extensions `.mjs`, `.cjs`, `.mts` and `.cts` are supported as well.
 
 The toolbar provides back, forward, definition, implementation, references and file search. "More actions" contains go to type, definition preview and reconnect language service. The candidate window uses ShiftLens's compact search bar, full-width selection state and left/right split layout.
 

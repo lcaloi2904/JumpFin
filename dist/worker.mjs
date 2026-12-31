@@ -4874,6 +4874,7 @@ var WebLanguageServer = class {
   ready;
   stopped = false;
   launched = false;
+  completionProvider;
   documents = /* @__PURE__ */ new Map();
   queue = Promise.resolve();
   watcher;
@@ -4903,7 +4904,7 @@ var WebLanguageServer = class {
     });
     connection.onError((error) => this.log(String(error)));
     connection.onRequest("workspace/configuration", (params) => params.items.map(({ section }) => {
-      if (section === "typescript" || section === "javascript") return { preferences: {}, implicitProjectConfig: { checkJs: true, allowJs: true } };
+      if (section === "typescript" || section === "javascript") return { suggest: { autoImports: false }, implicitProjectConfig: { checkJs: true, allowJs: true } };
       return null;
     }));
     connection.onRequest("client/registerCapability", () => null);
@@ -4914,18 +4915,29 @@ var WebLanguageServer = class {
     connection.listen();
     const timeout = AbortSignal.timeout(6e4);
     try {
-      await this.request("initialize", {
+      const initialized = await this.request("initialize", {
         processId: process.pid,
         clientInfo: { name: "OrcaJ", version: "0.5.1" },
         rootUri: pathToFileURL3(this.root).href,
         workspaceFolders: [{ uri: pathToFileURL3(this.root).href, name: path8.basename(this.root) }],
         capabilities: {
           workspace: { configuration: true, workspaceFolders: true },
-          textDocument: { synchronization: {}, hover: { contentFormat: ["markdown", "plaintext"] }, definition: { linkSupport: true }, typeDefinition: { linkSupport: true }, implementation: { linkSupport: true }, references: {}, documentSymbol: { hierarchicalDocumentSymbolSupport: true }, callHierarchy: {} },
+          textDocument: {
+            synchronization: {},
+            hover: { contentFormat: ["markdown", "plaintext"] },
+            definition: { linkSupport: true },
+            typeDefinition: { linkSupport: true },
+            implementation: { linkSupport: true },
+            references: {},
+            documentSymbol: { hierarchicalDocumentSymbolSupport: true },
+            callHierarchy: {},
+            completion: { contextSupport: true, completionItem: { snippetSupport: false, insertReplaceSupport: true } }
+          },
           general: { positionEncodings: ["utf-16"] }
         },
         initializationOptions: { typescript: { tsdk: path8.join(modules, "typescript/lib") }, vue: { hybridMode: false } }
       }, timeout);
+      this.completionProvider = initialized.capabilities.completionProvider;
       await connection.sendNotification("initialized", {});
       try {
         this.watcher = watch(this.root, { recursive: true }, (_event, filename) => {
@@ -4989,6 +5001,28 @@ var WebLanguageServer = class {
     await this.sync(uri, text);
     if (signal?.aborted) return null;
     return this.request("textDocument/hover", { textDocument: { uri }, position }, signal);
+  }
+  async complete(uri, text, { position, triggerCharacter }, signal) {
+    if (!this.analysisReady || !this.completionProvider || signal?.aborted) return [];
+    await this.sync(uri, text);
+    if (signal?.aborted) return [];
+    const context = triggerCharacter && this.completionProvider.triggerCharacters?.includes(triggerCharacter) ? { triggerKind: 2, triggerCharacter } : { triggerKind: 1 };
+    const result = await this.request("textDocument/completion", { textDocument: { uri }, position, context }, signal);
+    if (signal?.aborted || !result) return [];
+    const suggestions = [];
+    for (const { label, detail, filterText, kind, insertText, insertTextFormat, textEdit, additionalTextEdits } of Array.isArray(result) ? result : result.items) {
+      if (insertTextFormat === 2) continue;
+      suggestions.push({
+        label,
+        detail,
+        filterText,
+        kind,
+        insertText: textEdit?.newText ?? insertText ?? label,
+        range: textEdit && ("range" in textEdit ? textEdit.range : textEdit.replace),
+        additionalTextEdits
+      });
+    }
+    return suggestions;
   }
   async symbols(uri, text, signal) {
     await this.sync(uri, text);
@@ -5798,6 +5832,25 @@ function activate(host) {
       return sessions.get(caller.panel.id) === session && session.text === text ? result : null;
     } catch (error) {
       if (caller.signal.aborted) return null;
+      throw error;
+    }
+  });
+  orca.panels.handle("completion", async (input, caller) => {
+    const session = sessions.get(caller.panel.id);
+    if (!session || caller.signal.aborted || isLibrarySource(session.context.path)) return [];
+    const entry = servers.get(serverKey(session.context));
+    if (!entry?.server.complete || !entry.server.analysisReady) return [];
+    const data = object(input);
+    const { line, character } = object(data.position);
+    if (typeof line !== "number" || typeof character !== "number" || !Number.isInteger(line) || !Number.isInteger(character) || line < 0 || character < 0) throw new Error("Invalid completion position");
+    const triggerCharacter = typeof data.triggerCharacter === "string" && data.triggerCharacter.length === 1 ? data.triggerCharacter : void 0;
+    const text = session.text;
+    session.lastUsed = entry.lastUsed = Date.now();
+    try {
+      const result = await entry.server.complete(session.context.uri, text, { position: { line, character }, triggerCharacter }, caller.signal);
+      return !caller.signal.aborted && sessions.get(caller.panel.id) === session && session.text === text ? result : [];
+    } catch (error) {
+      if (caller.signal.aborted) return [];
       throw error;
     }
   });

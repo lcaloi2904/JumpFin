@@ -1,9 +1,9 @@
 {
   "manifestVersion": 2,
   "id": "orcaj",
-  "name": "OrcaJ",
+  "name": "OrcaJ IntelliSense",
   "version": "0.6.0",
-  "description": "IntelliJ-style code navigation: Ctrl+Click to definition, implementations, usages, file search and back/forward for Java (Spring, Maven/Gradle, Lombok), TypeScript and Vue. Library sources open as read-only tabs, plus a side-by-side Git commit reader.",
+  "description": "IntelliJ-style navigation for Java, TypeScript, JavaScript and Vue, plus type-aware autocomplete and hover documentation for web languages. Includes Spring navigation and a side-by-side Git commit reader.",
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
@@ -57,7 +57,7 @@
     "customEditors": [
       {
         "id": "code-navigation",
-        "title": "OrcaJ",
+        "title": "OrcaJ IntelliSense",
         "extensions": [
           ".java",
           ".vue",
@@ -76,7 +76,7 @@
       },
       {
         "id": "commit-review",
-        "title": "OrcaJ Commit Review",
+        "title": "OrcaJ IntelliSense Commit Review",
         "extensions": [
           ".jumplens-review"
         ],
@@ -135,7 +135,7 @@
     "newFiles": [
       {
         "id": "commit-review",
-        "title": "OrcaJ Commit Review",
+        "title": "OrcaJ IntelliSense Commit Review",
         "extension": ".jumplens-review",
         "template": "dist/review-template.json"
       }
@@ -169,7 +169,7 @@
     "name": "juansarnaude",
     "url": "https://github.com/juansarnaude"
   },
-  "repository": "https://github.com/juansarnaude/OrcaJ",
-  "homepage": "https://github.com/juansarnaude/OrcaJ",
+  "repository": "https://github.com/lcaloi2904/OrcaJ",
+  "homepage": "https://github.com/lcaloi2904/OrcaJ",
   "license": "MIT"
 }

@@ -4,6 +4,16 @@ export type Target = { uri: string; range: Range; label: string; preview?: strin
 export type NavigationKind = 'definition' | 'implementation' | 'references' | 'typeDefinition';
 type MarkedString = string | { language: string; value: string };
 export type HoverResult = { contents: MarkedString | MarkedString[] | { kind: 'markdown' | 'plaintext'; value: string } };
+export type CompletionQuery = { position: Position; triggerCharacter?: string };
+export type CompletionSuggestion = {
+  label: string;
+  insertText: string;
+  detail?: string;
+  filterText?: string;
+  kind?: number;
+  range?: Range;
+  additionalTextEdits?: { range: Range; newText: string }[];
+};
 export type SourcePreview = { text: string; firstLine: number; range: Range; path: string };
 export type Viewport = { top: number; left: number };
 export type LocationSnapshot = Target & { viewport?: Viewport };

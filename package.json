@@ -13,9 +13,11 @@
     "package": "npm run build && node scripts/package.mjs",
     "screenshots": "node scripts/store-shots.mjs",
     "test:integration:web": "tsx scripts/web-integration.ts",
-    "test:integration:hover": "tsx scripts/web-hover-integration.ts"
+    "test:integration:hover": "tsx scripts/web-hover-integration.ts",
+    "test:integration:completion": "tsx scripts/web-completion-integration.ts"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "^6.10.0",
     "@codemirror/lang-css": "6.3.1",
     "@codemirror/lang-html": "6.4.11",
@@ -44,15 +46,12 @@
     "tsx": "^4.20.0",
     "vue": "3.5.45"
   },
-  "description": "Semantic code navigation and theme-aware highlighting for Java, Vue and JavaScript/TypeScript in Orca.",
+  "description": "Code navigation for Java, Vue and JavaScript/TypeScript, with semantic hover and web-language autocomplete in Orca.",
   "license": "MIT",
   "author": "juansarnaude",
   "repository": {
     "type": "git",
-    "url": "https://github.com/juansarnaude/OrcaJ.git"
+    "url": "https://github.com/lcaloi2904/OrcaJ.git"
   },
-  "homepage": "https://github.com/juansarnaude/OrcaJ",
-  "bugs": {
-    "url": "https://github.com/juansarnaude/OrcaJ/issues"
-  }
+  "homepage": "https://github.com/lcaloi2904/OrcaJ"
 }

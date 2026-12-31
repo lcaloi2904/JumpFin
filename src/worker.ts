@@ -482,6 +482,26 @@ export default function activate(host: OrcaWorkerApi): void {
     }
   });
 
+  orca.panels.handle('completion', async (input, caller) => {
+    const session = sessions.get(caller.panel.id);
+    if (!session || caller.signal.aborted || isLibrarySource(session.context.path)) return [];
+    const entry = servers.get(serverKey(session.context));
+    if (!entry?.server.complete || !entry.server.analysisReady) return [];
+    const data = object(input);
+    const { line, character } = object(data.position);
+    if (typeof line !== 'number' || typeof character !== 'number' || !Number.isInteger(line) || !Number.isInteger(character) || line < 0 || character < 0) throw new Error('Invalid completion position');
+    const triggerCharacter = typeof data.triggerCharacter === 'string' && data.triggerCharacter.length === 1 ? data.triggerCharacter : undefined;
+    const text = session.text;
+    session.lastUsed = entry.lastUsed = Date.now();
+    try {
+      const result = await entry.server.complete(session.context.uri, text, { position: { line, character }, triggerCharacter }, caller.signal);
+      return !caller.signal.aborted && sessions.get(caller.panel.id) === session && session.text === text ? result : [];
+    } catch (error) {
+      if (caller.signal.aborted) return [];
+      throw error;
+    }
+  });
+
   // Ctrl+hover underline: does this position resolve to something? Never starts a server and never waits for the import.
   orca.panels.handle('probe', async (input, caller) => {
     const session = sessionFor(caller);

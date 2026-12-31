@@ -1,6 +1,7 @@
 import { EditorState, Compartment, Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { codeEditor, languageForPath } from './language';
+import { closeCompletion } from '@codemirror/autocomplete';
 import { languageName, type CodeLanguage } from '../src/languages';
 import { icon, type IconName } from './icons';
 import { start } from './sync';
@@ -8,10 +9,11 @@ import { setupPalette } from './palette';
 import { linkableAt, semanticHighlighting } from './semantic';
 import { ctrlLink } from './ctrl-link';
 import { dismissSymbolHover, symbolHover } from './symbol-hover';
+import { symbolCompletion } from './symbol-completion';
 import type { SemanticSpan } from '../src/semantic';
 import { TargetPicker, type PickerItem } from './picker';
 import { targetKey } from '../src/candidates';
-import { errorMessage, SESSION_LOST, type HoverResult, type NavigationKind, type Position, type Range, type SourcePreview, type Target, type Viewport } from '../src/types';
+import { errorMessage, SESSION_LOST, type CompletionSuggestion, type HoverResult, type NavigationKind, type Position, type Range, type SourcePreview, type Target, type Viewport } from '../src/types';
 
 // Load timeline (ms since the frame started navigating), sent with the first attach to see where opening a file spends its time.
 const marks: Record<string, number> = { script: Math.round(performance.now()) };
@@ -53,6 +55,7 @@ let bindingVersion = 0;
 const editMode = new Compartment();
 const languageMode = new Compartment();
 const semanticMode = new Compartment();
+const completionMode = new Compartment();
 let language: CodeLanguage = 'java';
 let picker: TargetPicker | undefined;
 
@@ -92,6 +95,8 @@ const theme = EditorView.theme({
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'var(--ui-selected)' },
   '&.cm-focused': { outline: 'none' },
   '.cm-panels': { backgroundColor: 'var(--orca-card)', color: 'var(--orca-foreground)' },
+  '.cm-tooltip-autocomplete': { backgroundColor: 'var(--ui-bg)', color: 'var(--ui-text)', borderColor: 'var(--ui-border)', borderRadius: '5px' },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'var(--ui-selected)', color: 'var(--ui-text)' },
   '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb, var(--orca-primary) 30%, transparent)' }
 });
 
@@ -156,10 +161,20 @@ async function hoverAt(position: Position, signal: AbortSignal): Promise<HoverRe
   return binding === bindingVersion ? result : null;
 }
 
+const webCompletion = symbolCompletion(async ({ position, triggerCharacter }, signal) => {
+  if (!connected || connecting || busy || !serverReady) return [];
+  const binding = bindingVersion;
+  if (synchronize !== undefined) await syncDocument();
+  else if (syncInFlight) await syncInFlight;
+  if (!connected || signal.aborted || binding !== bindingVersion) return [];
+  const items = await request<CompletionSuggestion[]>('completion', { position, ...(triggerCharacter ? { triggerCharacter } : {}) }, signal);
+  return binding === bindingVersion ? items : [];
+});
+
 function createState(text: string): EditorState {
   return EditorState.create({
     doc: text,
-    extensions: [languageMode.of(codeEditor(language)), semanticMode.of([]), theme, editMode.of(EditorState.readOnly.of(doc.readOnly)),
+    extensions: [languageMode.of(codeEditor(language)), semanticMode.of([]), completionMode.of([]), theme, editMode.of(EditorState.readOnly.of(doc.readOnly)),
       EditorView.contentAttributes.of({ 'aria-label': 'Code', spellcheck: 'false' }),
       ctrlLink((from, signal) => request<{ ok: boolean }>('probe', { position: position(from) }, signal).then((result) => result.ok), linkableAt),
       symbolHover(hoverAt),
@@ -181,7 +196,7 @@ function createState(text: string): EditorState {
         { key: 'Ctrl-Alt-ArrowRight', mac: 'Mod-]', run: () => { void history('forward'); return true; } },
         { key: 'Alt-ArrowLeft', run: () => { void history('back'); return true; } },
         { key: 'Alt-ArrowRight', run: () => { void history('forward'); return true; } },
-        { key: 'Escape', run: (editor) => { if (!dismissSymbolHover(editor)) closeResults(); return true; } }
+        { key: 'Escape', run: (editor) => { if (!closeCompletion(editor) && !dismissSymbolHover(editor)) closeResults(); return true; } }
       ])),
       EditorView.domEventHandlers({
         mousedown(event, editor) {
@@ -211,6 +226,7 @@ const view = new EditorView({ parent: element('editor'), state: createState(doc.
 marks.view = Math.round(performance.now());
 doc.onReplace((text) => {
   picker?.close();
+  closeCompletion(view);
   dismissSymbolHover(view);
   activeRequest?.abort();
   activeRequest = undefined;
@@ -264,7 +280,11 @@ async function connect(chosenPath?: string): Promise<void> {
     view.dispatch({ effects: semanticMode.reconfigure(language === 'java' ? semanticHighlighting((text, signal) => request<SemanticSpan[]>('semantic', { text }, signal)) : []) });
     // Copies of JDK/library classes (written by the plugin under .orcaj/sources) are never editable.
     const librarySource = /[\\/]\.orcaj[\\/]sources[\\/]/.test(result.path);
-    view.dispatch({ effects: editMode.reconfigure(EditorState.readOnly.of(doc.readOnly || librarySource)) });
+    const readOnly = doc.readOnly || librarySource;
+    view.dispatch({ effects: [
+      editMode.reconfigure(EditorState.readOnly.of(readOnly)),
+      completionMode.reconfigure(!readOnly && ['typescript', 'tsx', 'javascript', 'jsx', 'vue'].includes(language) ? webCompletion : [])
+    ] });
     element('language-name').textContent = librarySource ? `${languageName(language)} · read-only` : languageName(language);
     connected = true;
     enabled();

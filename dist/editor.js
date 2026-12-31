@@ -234,12 +234,12 @@ var TextLeaf = class _TextLeaf extends Text {
   get children() {
     return null;
   }
-  lineInner(target, isLine, line, offset) {
+  lineInner(target, isLine, line, offset2) {
     for (let i = 0; ; i++) {
-      let string2 = this.text[i], end = offset + string2.length;
+      let string2 = this.text[i], end = offset2 + string2.length;
       if ((isLine ? line : end) >= target)
-        return new Line(offset, end, line, string2);
-      offset = end + 1;
+        return new Line(offset2, end, line, string2);
+      offset2 = end + 1;
       line++;
     }
   }
@@ -313,12 +313,12 @@ var TextNode = class _TextNode extends Text {
     for (let child of children)
       this.lines += child.lines;
   }
-  lineInner(target, isLine, line, offset) {
+  lineInner(target, isLine, line, offset2) {
     for (let i = 0; ; i++) {
-      let child = this.children[i], end = offset + child.length, endLine = line + child.lines - 1;
+      let child = this.children[i], end = offset2 + child.length, endLine = line + child.lines - 1;
       if ((isLine ? endLine : end) >= target)
-        return child.lineInner(target, isLine, line, offset);
-      offset = end + 1;
+        return child.lineInner(target, isLine, line, offset2);
+      offset2 = end + 1;
       line = endLine + 1;
     }
   }
@@ -475,9 +475,9 @@ var RawTextCursor = class {
     this.done = this.lineBreak = false;
     for (; ; ) {
       let last2 = this.nodes.length - 1;
-      let top2 = this.nodes[last2], offsetValue = this.offsets[last2], offset = offsetValue >> 1;
+      let top2 = this.nodes[last2], offsetValue = this.offsets[last2], offset2 = offsetValue >> 1;
       let size = top2 instanceof TextLeaf ? top2.text.length : top2.children.length;
-      if (offset == (dir > 0 ? size : 0)) {
+      if (offset2 == (dir > 0 ? size : 0)) {
         if (last2 == 0) {
           this.done = true;
           this.value = "";
@@ -496,7 +496,7 @@ var RawTextCursor = class {
         }
         skip--;
       } else if (top2 instanceof TextLeaf) {
-        let next = top2.text[offset + (dir < 0 ? -1 : 0)];
+        let next = top2.text[offset2 + (dir < 0 ? -1 : 0)];
         this.offsets[last2] += dir;
         if (next.length > Math.max(0, skip)) {
           this.value = skip == 0 ? next : dir > 0 ? next.slice(skip) : next.slice(0, next.length - skip);
@@ -504,7 +504,7 @@ var RawTextCursor = class {
         }
         skip -= next.length;
       } else {
-        let next = top2.children[offset + (dir < 0 ? -1 : 0)];
+        let next = top2.children[offset2 + (dir < 0 ? -1 : 0)];
         if (skip > next.length) {
           skip -= next.length;
           this.offsets[last2] += dir;
@@ -2714,15 +2714,15 @@ var Chunk = class _Chunk {
         lo = mid + 1;
     }
   }
-  between(offset, from, to, f) {
+  between(offset2, from, to, f) {
     for (let i = this.findIndex(from, -1e9, true), e = this.findIndex(to, 1e9, false, i); i < e; i++)
-      if (f(this.from[i] + offset, this.to[i] + offset, this.value[i]) === false)
+      if (f(this.from[i] + offset2, this.to[i] + offset2, this.value[i]) === false)
         return false;
   }
-  map(offset, changes, basePos, baseSide, spill) {
+  map(offset2, changes, basePos, baseSide, spill) {
     let value = [], from = [], to = [], newPos = -1, maxPoint = -1;
     iter: for (let i = 0; i < this.value.length; i++) {
-      let val = this.value[i], curFrom = this.from[i] + offset, curTo = this.to[i] + offset, newFrom, newTo;
+      let val = this.value[i], curFrom = this.from[i] + offset2, curTo = this.to[i] + offset2, newFrom, newTo;
       if (curFrom == curTo) {
         let mapped = changes.mapPos(curFrom, val.startSide, val.mapMode);
         if (mapped == null)
@@ -4435,25 +4435,25 @@ function getRoot(node2) {
   return null;
 }
 function atElementStart(doc3, selection2) {
-  let node2 = selection2.focusNode, offset = selection2.focusOffset;
-  if (!node2 || selection2.anchorNode != node2 || selection2.anchorOffset != offset)
+  let node2 = selection2.focusNode, offset2 = selection2.focusOffset;
+  if (!node2 || selection2.anchorNode != node2 || selection2.anchorOffset != offset2)
     return false;
-  offset = Math.min(offset, maxOffset(node2));
+  offset2 = Math.min(offset2, maxOffset(node2));
   for (; ; ) {
-    if (offset) {
+    if (offset2) {
       if (!isElt(node2))
         return false;
-      let prev = node2.childNodes[offset - 1];
+      let prev = node2.childNodes[offset2 - 1];
       if (prev.contentEditable == "false")
-        offset--;
+        offset2--;
       else {
         node2 = prev;
-        offset = maxOffset(node2);
+        offset2 = maxOffset(node2);
       }
     } else if (node2 == doc3) {
       return true;
     } else {
-      offset = domIndex(node2);
+      offset2 = domIndex(node2);
       node2 = node2.parentNode;
     }
   }
@@ -4464,16 +4464,16 @@ function isScrolledToBottom(elt) {
   return elt.scrollTop > Math.max(1, elt.scrollHeight - elt.clientHeight - 4);
 }
 function textNodeBefore(startNode, startOffset) {
-  for (let node2 = startNode, offset = startOffset; ; ) {
-    if (isText(node2) && offset > 0) {
-      return { node: node2, offset };
-    } else if (isElt(node2) && offset > 0) {
+  for (let node2 = startNode, offset2 = startOffset; ; ) {
+    if (isText(node2) && offset2 > 0) {
+      return { node: node2, offset: offset2 };
+    } else if (isElt(node2) && offset2 > 0) {
       if (node2.contentEditable == "false")
         return null;
-      node2 = node2.childNodes[offset - 1];
-      offset = maxOffset(node2);
+      node2 = node2.childNodes[offset2 - 1];
+      offset2 = maxOffset(node2);
     } else if (node2.parentNode && !isBlockElement(node2)) {
-      offset = domIndex(node2);
+      offset2 = domIndex(node2);
       node2 = node2.parentNode;
     } else {
       return null;
@@ -4481,16 +4481,16 @@ function textNodeBefore(startNode, startOffset) {
   }
 }
 function textNodeAfter(startNode, startOffset) {
-  for (let node2 = startNode, offset = startOffset; ; ) {
-    if (isText(node2) && offset < node2.nodeValue.length) {
-      return { node: node2, offset };
-    } else if (isElt(node2) && offset < node2.childNodes.length) {
+  for (let node2 = startNode, offset2 = startOffset; ; ) {
+    if (isText(node2) && offset2 < node2.nodeValue.length) {
+      return { node: node2, offset: offset2 };
+    } else if (isElt(node2) && offset2 < node2.childNodes.length) {
       if (node2.contentEditable == "false")
         return null;
-      node2 = node2.childNodes[offset];
-      offset = 0;
+      node2 = node2.childNodes[offset2];
+      offset2 = 0;
     } else if (node2.parentNode && !isBlockElement(node2)) {
-      offset = domIndex(node2) + 1;
+      offset2 = domIndex(node2) + 1;
       node2 = node2.parentNode;
     } else {
       return null;
@@ -4498,9 +4498,9 @@ function textNodeAfter(startNode, startOffset) {
   }
 }
 var DOMPos = class _DOMPos {
-  constructor(node2, offset, precise = true) {
+  constructor(node2, offset2, precise = true) {
     this.node = node2;
-    this.offset = offset;
+    this.offset = offset2;
     this.precise = precise;
   }
   static before(dom, precise) {
@@ -5561,11 +5561,11 @@ var LineTile = class _LineTile extends CompositeTile {
   domIn(pos, side) {
     let found = this.resolveInline(pos, side);
     if (found) {
-      let { tile, offset } = found;
+      let { tile, offset: offset2 } = found;
       if (this.dom.contains(tile.dom)) {
         if (tile.isText())
-          return new DOMPos(tile.dom, Math.min(tile.dom.nodeValue.length, offset));
-        return tile.domPosFor(offset, tile.flags & 16 ? 1 : tile.flags & 32 ? -1 : side);
+          return new DOMPos(tile.dom, Math.min(tile.dom.nodeValue.length, offset2));
+        return tile.domPosFor(offset2, tile.flags & 16 ? 1 : tile.flags & 32 ? -1 : side);
       }
       let parent = found.tile.parent, saw = false;
       for (let ch of parent.children) {
@@ -6678,7 +6678,7 @@ var DocView = class {
     if (view2.docView.posFromDOM(newRange.anchorNode, newRange.anchorOffset) != cursor.from)
       sel.collapse(anchorNode, anchorOffset);
   }
-  posFromDOM(node2, offset) {
+  posFromDOM(node2, offset2) {
     let tile = this.tile.nearest(node2);
     if (!tile)
       return this.tile.dom.compareDocumentPosition(node2) & 2 ? 0 : this.view.state.doc.length;
@@ -6686,9 +6686,9 @@ var DocView = class {
     if (tile.isComposite()) {
       let after;
       if (node2 == tile.dom) {
-        after = tile.dom.childNodes[offset];
+        after = tile.dom.childNodes[offset2];
       } else {
-        let bias = maxOffset(node2) == 0 ? 0 : offset == 0 ? -1 : 1;
+        let bias = maxOffset(node2) == 0 ? 0 : offset2 == 0 ? -1 : 1;
         for (; ; ) {
           let parent = node2.parentNode;
           if (parent == tile.dom)
@@ -6719,16 +6719,16 @@ var DocView = class {
         pos += child.length + child.breakAfter;
       }
     } else if (tile.isText()) {
-      return node2 == tile.dom ? start2 + offset : start2 + (offset ? tile.length : 0);
+      return node2 == tile.dom ? start2 + offset2 : start2 + (offset2 ? tile.length : 0);
     } else {
       return start2;
     }
   }
   domAtPos(pos, side) {
-    let { tile, offset } = this.tile.resolveBlock(pos, side);
+    let { tile, offset: offset2 } = this.tile.resolveBlock(pos, side);
     if (tile.isWidget())
-      return tile.domPosFor(offset, side);
-    return tile.domIn(offset, side);
+      return tile.domPosFor(offset2, side);
+    return tile.domIn(offset2, side);
   }
   inlineDOMNearPos(pos, side) {
     let before, beforeOff = -1, beforeBad = false;
@@ -6766,39 +6766,39 @@ var DocView = class {
   // Get the coord of the element at the given side of the given
   // position. If rtl is given, flatten it using that text direction.
   coordsAt(pos, side, rtl) {
-    let { tile, offset } = this.tile.resolveBlock(pos, side);
+    let { tile, offset: offset2 } = this.tile.resolveBlock(pos, side);
     if (tile.isWidget()) {
       if (tile.widget instanceof BlockGapWidget)
         return null;
-      return tile.coordsInWidget(offset, side, true);
+      return tile.coordsInWidget(offset2, side, true);
     }
-    return tile.coordsIn(offset, side, rtl);
+    return tile.coordsIn(offset2, side, rtl);
   }
   lineAt(pos, side) {
     let { tile } = this.tile.resolveBlock(pos, side);
     return tile.isLine() ? tile : null;
   }
   coordsForChar(pos) {
-    let { tile, offset } = this.tile.resolveBlock(pos, 1);
+    let { tile, offset: offset2 } = this.tile.resolveBlock(pos, 1);
     if (!tile.isLine())
       return null;
-    function scan(tile2, offset2) {
+    function scan(tile2, offset3) {
       if (tile2.isComposite()) {
         for (let ch of tile2.children) {
-          if (ch.length >= offset2) {
-            let found = scan(ch, offset2);
+          if (ch.length >= offset3) {
+            let found = scan(ch, offset3);
             if (found)
               return found;
           }
-          offset2 -= ch.length;
-          if (offset2 < 0)
+          offset3 -= ch.length;
+          if (offset3 < 0)
             break;
         }
-      } else if (tile2.isText() && offset2 < tile2.length) {
-        let end = findClusterBreak2(tile2.text, offset2);
-        if (end == offset2)
+      } else if (tile2.isText() && offset3 < tile2.length) {
+        let end = findClusterBreak2(tile2.text, offset3);
+        if (end == offset3)
           return null;
-        let rects = textRange(tile2.dom, offset2, end).getClientRects();
+        let rects = textRange(tile2.dom, offset3, end).getClientRects();
         for (let i = 0; i < rects.length; i++) {
           let rect = rects[i];
           if (i == rects.length - 1 || rect.top < rect.bottom && rect.left < rect.right)
@@ -6807,7 +6807,7 @@ var DocView = class {
       }
       return null;
     }
-    return scan(tile, offset);
+    return scan(tile, offset2);
   }
   measureVisibleLineHeights(viewport2) {
     let result = [], { from, to } = viewport2;
@@ -7041,10 +7041,10 @@ function findCompositionRange(view2, changes, headPos) {
   let inv = changes.invertedDesc;
   return { range: new ChangedRange(inv.mapPos(from), inv.mapPos(to), from, to), text: textNode };
 }
-function nextToUneditable(node2, offset) {
+function nextToUneditable(node2, offset2) {
   if (!isElt(node2))
     return 0;
-  return (offset && node2.childNodes[offset - 1].contentEditable == "false" ? 1 : 0) | (offset < node2.childNodes.length && node2.childNodes[offset].contentEditable == "false" ? 2 : 0);
+  return (offset2 && node2.childNodes[offset2 - 1].contentEditable == "false" ? 1 : 0) | (offset2 < node2.childNodes.length && node2.childNodes[offset2].contentEditable == "false" ? 2 : 0);
 }
 var DecorationComparator$1 = class DecorationComparator {
   constructor() {
@@ -7463,29 +7463,29 @@ var InlineCoordsScan = class {
       after: this.x > (closestRect.left + closestRect.right) / 2 == ltr
     };
   }
-  scanText(tile, offset) {
+  scanText(tile, offset2) {
     let positions = [];
     for (let i = 0; i < tile.length; i = findClusterBreak2(tile.text, i))
-      positions.push(offset + i);
-    positions.push(offset + tile.length);
+      positions.push(offset2 + i);
+    positions.push(offset2 + tile.length);
     let scan = this.scan(positions, (i) => {
-      let off = positions[i] - offset, end = positions[i + 1] - offset;
+      let off = positions[i] - offset2, end = positions[i + 1] - offset2;
       return textRange(tile.dom, off, end).getClientRects();
     });
     return scan.after ? new PosAssoc(positions[scan.i + 1], -1) : new PosAssoc(positions[scan.i], 1);
   }
-  scanTile(tile, offset) {
+  scanTile(tile, offset2) {
     if (!tile.length)
-      return new PosAssoc(offset, 1);
+      return new PosAssoc(offset2, 1);
     if (tile.children.length == 1) {
       let child2 = tile.children[0];
       if (child2.isText())
-        return this.scanText(child2, offset);
+        return this.scanText(child2, offset2);
       else if (child2.isComposite())
-        return this.scanTile(child2, offset);
+        return this.scanTile(child2, offset2);
     }
-    let positions = [offset];
-    for (let i = 0, pos2 = offset; i < tile.children.length; i++)
+    let positions = [offset2];
+    for (let i = 0, pos2 = offset2; i < tile.children.length; i++)
       positions.push(pos2 += tile.children[i].length);
     let scan = this.scan(positions, (i) => {
       let child2 = tile.children[i];
@@ -7594,13 +7594,13 @@ var DOMReader = class {
         point.pos = this.text.length + (isAtEnd(node2, point.node, point.offset) ? length : 0);
   }
 };
-function isAtEnd(parent, node2, offset) {
+function isAtEnd(parent, node2, offset2) {
   for (; ; ) {
-    if (!node2 || offset < maxOffset(node2))
+    if (!node2 || offset2 < maxOffset(node2))
       return false;
     if (node2 == parent)
       return true;
-    offset = domIndex(node2) + 1;
+    offset2 = domIndex(node2) + 1;
     node2 = node2.parentNode;
   }
 }
@@ -7624,9 +7624,9 @@ function isEmptyToEnd(node2, end) {
   return true;
 }
 var DOMPoint = class {
-  constructor(node2, offset) {
+  constructor(node2, offset2) {
     this.node = node2;
-    this.offset = offset;
+    this.offset = offset2;
     this.pos = -1;
   }
 };
@@ -7671,10 +7671,10 @@ var DOMChange = class {
     }
   }
 };
-function domBoundsAround(tile, from, to, offset) {
+function domBoundsAround(tile, from, to, offset2) {
   if (tile.isComposite()) {
     let fromI = -1, fromStart = -1, toI = -1, toEnd = -1;
-    for (let i = 0, pos = offset, prevEnd = offset; i < tile.children.length; i++) {
+    for (let i = 0, pos = offset2, prevEnd = offset2; i < tile.children.length; i++) {
       let child = tile.children[i], end = pos + child.length;
       if (pos < from && end > to)
         return domBoundsAround(child, from, to, pos);
@@ -7692,12 +7692,12 @@ function domBoundsAround(tile, from, to, offset) {
     }
     return {
       from: fromStart,
-      to: toEnd < 0 ? offset + tile.length : toEnd,
+      to: toEnd < 0 ? offset2 + tile.length : toEnd,
       startDOM: (fromI ? tile.children[fromI - 1].dom.nextSibling : null) || tile.dom.firstChild,
       endDOM: toI < tile.children.length && toI >= 0 ? tile.children[toI].dom : null
     };
   } else if (tile.isText()) {
-    return { from: offset, to: offset + tile.length, startDOM: tile.dom, endDOM: tile.dom.nextSibling };
+    return { from: offset2, to: offset2 + tile.length, startDOM: tile.dom, endDOM: tile.dom.nextSibling };
   } else {
     return null;
   }
@@ -7812,11 +7812,11 @@ function applyDefaultInsert(view2, change, newSel) {
       } else {
         compositionRange = view2.state.doc.lineAt(sel.head);
       }
-      let offset = sel.to - change.to;
+      let offset2 = sel.to - change.to;
       tr2 = startState.changeByRange((range) => {
         if (range.from == sel.from && range.to == sel.to)
           return { changes, range: mainSel || range.map(changes) };
-        let to = range.to - offset, from = to - replaced.length;
+        let to = range.to - offset2, from = to - replaced.length;
         if (view2.state.sliceDoc(from, to) != replaced || // Unfortunately, there's no way to make multiple
         // changes in the same node work without aborting
         // composition, so cursors in the composition range are
@@ -8939,19 +8939,19 @@ var HeightMapBlock = class extends HeightMap {
     this.deco = deco;
     this.spaceAbove = 0;
   }
-  mainBlock(top2, offset) {
-    return new BlockInfo(offset, this.length, top2 + this.spaceAbove, this.height - this.spaceAbove, this.deco || 0);
+  mainBlock(top2, offset2) {
+    return new BlockInfo(offset2, this.length, top2 + this.spaceAbove, this.height - this.spaceAbove, this.deco || 0);
   }
-  blockAt(height, _oracle, top2, offset) {
-    return this.spaceAbove && height < top2 + this.spaceAbove ? new BlockInfo(offset, 0, top2, this.spaceAbove, SpaceDeco) : this.mainBlock(top2, offset);
+  blockAt(height, _oracle, top2, offset2) {
+    return this.spaceAbove && height < top2 + this.spaceAbove ? new BlockInfo(offset2, 0, top2, this.spaceAbove, SpaceDeco) : this.mainBlock(top2, offset2);
   }
-  lineAt(_value, _type, oracle, top2, offset) {
-    let main = this.mainBlock(top2, offset);
-    return this.spaceAbove ? this.blockAt(0, oracle, top2, offset).join(main) : main;
+  lineAt(_value, _type, oracle, top2, offset2) {
+    let main = this.mainBlock(top2, offset2);
+    return this.spaceAbove ? this.blockAt(0, oracle, top2, offset2).join(main) : main;
   }
-  forEachLine(from, to, oracle, top2, offset, f) {
-    if (from <= offset + this.length && to >= offset)
-      f(this.lineAt(0, QueryType.ByPos, oracle, top2, offset));
+  forEachLine(from, to, oracle, top2, offset2, f) {
+    if (from <= offset2 + this.length && to >= offset2)
+      f(this.lineAt(0, QueryType.ByPos, oracle, top2, offset2));
   }
   setMeasuredHeight(measured) {
     let next = measured.heights[measured.index++];
@@ -8963,8 +8963,8 @@ var HeightMapBlock = class extends HeightMap {
     }
     this.setHeight(next);
   }
-  updateHeight(oracle, offset = 0, _force = false, measured) {
-    if (measured && measured.from <= offset && measured.more)
+  updateHeight(oracle, offset2 = 0, _force = false, measured) {
+    if (measured && measured.from <= offset2 && measured.more)
       this.setMeasuredHeight(measured);
     this.outdated = false;
     return this;
@@ -8981,8 +8981,8 @@ var HeightMapText = class _HeightMapText extends HeightMapBlock {
     this.breaks = 0;
     this.spaceAbove = above;
   }
-  mainBlock(top2, offset) {
-    return new BlockInfo(offset, this.length, top2 + this.spaceAbove, this.height - this.spaceAbove, this.breaks);
+  mainBlock(top2, offset2) {
+    return new BlockInfo(offset2, this.length, top2 + this.spaceAbove, this.height - this.spaceAbove, this.breaks);
   }
   replace(_from, _to, nodes) {
     let node2 = nodes[0];
@@ -8998,8 +8998,8 @@ var HeightMapText = class _HeightMapText extends HeightMapBlock {
       return HeightMap.of(nodes);
     }
   }
-  updateHeight(oracle, offset = 0, force = false, measured) {
-    if (measured && measured.from <= offset && measured.more) {
+  updateHeight(oracle, offset2 = 0, force = false, measured) {
+    if (measured && measured.from <= offset2 && measured.more) {
       this.setMeasuredHeight(measured);
     } else if (force || this.outdated) {
       this.spaceAbove = 0;
@@ -9016,8 +9016,8 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
   constructor(length) {
     super(length, 0);
   }
-  heightMetrics(oracle, offset) {
-    let firstLine = oracle.doc.lineAt(offset).number, lastLine = oracle.doc.lineAt(offset + this.length).number;
+  heightMetrics(oracle, offset2) {
+    let firstLine = oracle.doc.lineAt(offset2).number, lastLine = oracle.doc.lineAt(offset2 + this.length).number;
     let lines = lastLine - firstLine + 1;
     let perLine, perChar = 0;
     if (oracle.lineWrapping) {
@@ -9030,10 +9030,10 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
     }
     return { firstLine, lastLine, perLine, perChar };
   }
-  blockAt(height, oracle, top2, offset) {
-    let { firstLine, lastLine, perLine, perChar } = this.heightMetrics(oracle, offset);
+  blockAt(height, oracle, top2, offset2) {
+    let { firstLine, lastLine, perLine, perChar } = this.heightMetrics(oracle, offset2);
     if (oracle.lineWrapping) {
-      let guess = offset + (height < oracle.lineHeight ? 0 : Math.round(Math.max(0, Math.min(1, (height - top2) / this.height)) * this.length));
+      let guess = offset2 + (height < oracle.lineHeight ? 0 : Math.round(Math.max(0, Math.min(1, (height - top2) / this.height)) * this.length));
       let line = oracle.doc.lineAt(guess), lineHeight = perLine + line.length * perChar;
       let lineTop = Math.max(top2, height - lineHeight / 2);
       return new BlockInfo(line.from, line.length, lineTop, lineHeight, 0);
@@ -9043,28 +9043,28 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
       return new BlockInfo(from, length, top2 + perLine * line, perLine, 0);
     }
   }
-  lineAt(value, type, oracle, top2, offset) {
+  lineAt(value, type, oracle, top2, offset2) {
     if (type == QueryType.ByHeight)
-      return this.blockAt(value, oracle, top2, offset);
+      return this.blockAt(value, oracle, top2, offset2);
     if (type == QueryType.ByPosNoHeight) {
       let { from, to } = oracle.doc.lineAt(value);
       return new BlockInfo(from, to - from, 0, 0, 0);
     }
-    let { firstLine, perLine, perChar } = this.heightMetrics(oracle, offset);
+    let { firstLine, perLine, perChar } = this.heightMetrics(oracle, offset2);
     let line = oracle.doc.lineAt(value), lineHeight = perLine + line.length * perChar;
     let linesAbove = line.number - firstLine;
-    let lineTop = top2 + perLine * linesAbove + perChar * (line.from - offset - linesAbove);
+    let lineTop = top2 + perLine * linesAbove + perChar * (line.from - offset2 - linesAbove);
     return new BlockInfo(line.from, line.length, Math.max(top2, Math.min(lineTop, top2 + this.height - lineHeight)), lineHeight, 0);
   }
-  forEachLine(from, to, oracle, top2, offset, f) {
-    from = Math.max(from, offset);
-    to = Math.min(to, offset + this.length);
-    let { firstLine, perLine, perChar } = this.heightMetrics(oracle, offset);
+  forEachLine(from, to, oracle, top2, offset2, f) {
+    from = Math.max(from, offset2);
+    to = Math.min(to, offset2 + this.length);
+    let { firstLine, perLine, perChar } = this.heightMetrics(oracle, offset2);
     for (let pos = from, lineTop = top2; pos <= to; ) {
       let line = oracle.doc.lineAt(pos);
       if (pos == from) {
         let linesAbove = line.number - firstLine;
-        lineTop += perLine * linesAbove + perChar * (from - offset - linesAbove);
+        lineTop += perLine * linesAbove + perChar * (from - offset2 - linesAbove);
       }
       let lineHeight = perLine + perChar * line.length;
       f(new BlockInfo(line.from, line.length, lineTop, lineHeight, 0));
@@ -9096,12 +9096,12 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
   decomposeRight(from, result) {
     result.push(null, new _HeightMapGap(this.length - from - 1));
   }
-  updateHeight(oracle, offset = 0, force = false, measured) {
-    let end = offset + this.length;
-    if (measured && measured.from <= offset + this.length && measured.more) {
-      let nodes = [], pos = Math.max(offset, measured.from), singleHeight = -1;
-      if (measured.from > offset)
-        nodes.push(new _HeightMapGap(measured.from - offset - 1).updateHeight(oracle, offset));
+  updateHeight(oracle, offset2 = 0, force = false, measured) {
+    let end = offset2 + this.length;
+    if (measured && measured.from <= offset2 + this.length && measured.more) {
+      let nodes = [], pos = Math.max(offset2, measured.from), singleHeight = -1;
+      if (measured.from > offset2)
+        nodes.push(new _HeightMapGap(measured.from - offset2 - 1).updateHeight(oracle, offset2));
       while (pos <= end && measured.more) {
         let len = oracle.doc.lineAt(pos).length;
         if (nodes.length)
@@ -9123,11 +9123,11 @@ var HeightMapGap = class _HeightMapGap extends HeightMap {
       if (pos <= end)
         nodes.push(null, new _HeightMapGap(end - pos).updateHeight(oracle, pos));
       let result = HeightMap.of(nodes);
-      if (singleHeight < 0 || Math.abs(result.height - this.height) >= Epsilon || Math.abs(singleHeight - this.heightMetrics(oracle, offset).perLine) >= Epsilon)
+      if (singleHeight < 0 || Math.abs(result.height - this.height) >= Epsilon || Math.abs(singleHeight - this.heightMetrics(oracle, offset2).perLine) >= Epsilon)
         heightChangeFlag = true;
       return replace(this, result);
     } else if (force || this.outdated) {
-      this.setHeight(oracle.heightForGap(offset, offset + this.length));
+      this.setHeight(oracle.heightForGap(offset2, offset2 + this.length));
       this.outdated = false;
     }
     return this;
@@ -9148,33 +9148,33 @@ var HeightMapBranch = class extends HeightMap {
   get break() {
     return this.flags & 1;
   }
-  blockAt(height, oracle, top2, offset) {
+  blockAt(height, oracle, top2, offset2) {
     let mid = top2 + this.left.height;
-    return height < mid ? this.left.blockAt(height, oracle, top2, offset) : this.right.blockAt(height, oracle, mid, offset + this.left.length + this.break);
+    return height < mid ? this.left.blockAt(height, oracle, top2, offset2) : this.right.blockAt(height, oracle, mid, offset2 + this.left.length + this.break);
   }
-  lineAt(value, type, oracle, top2, offset) {
-    let rightTop = top2 + this.left.height, rightOffset = offset + this.left.length + this.break;
+  lineAt(value, type, oracle, top2, offset2) {
+    let rightTop = top2 + this.left.height, rightOffset = offset2 + this.left.length + this.break;
     let left = type == QueryType.ByHeight ? value < rightTop : value < rightOffset;
-    let base3 = left ? this.left.lineAt(value, type, oracle, top2, offset) : this.right.lineAt(value, type, oracle, rightTop, rightOffset);
+    let base3 = left ? this.left.lineAt(value, type, oracle, top2, offset2) : this.right.lineAt(value, type, oracle, rightTop, rightOffset);
     if (this.break || (left ? base3.to < rightOffset : base3.from > rightOffset))
       return base3;
     let subQuery = type == QueryType.ByPosNoHeight ? QueryType.ByPosNoHeight : QueryType.ByPos;
     if (left)
       return base3.join(this.right.lineAt(rightOffset, subQuery, oracle, rightTop, rightOffset));
     else
-      return this.left.lineAt(rightOffset, subQuery, oracle, top2, offset).join(base3);
+      return this.left.lineAt(rightOffset, subQuery, oracle, top2, offset2).join(base3);
   }
-  forEachLine(from, to, oracle, top2, offset, f) {
-    let rightTop = top2 + this.left.height, rightOffset = offset + this.left.length + this.break;
+  forEachLine(from, to, oracle, top2, offset2, f) {
+    let rightTop = top2 + this.left.height, rightOffset = offset2 + this.left.length + this.break;
     if (this.break) {
       if (from < rightOffset)
-        this.left.forEachLine(from, to, oracle, top2, offset, f);
+        this.left.forEachLine(from, to, oracle, top2, offset2, f);
       if (to >= rightOffset)
         this.right.forEachLine(from, to, oracle, rightTop, rightOffset, f);
     } else {
-      let mid = this.lineAt(rightOffset, QueryType.ByPos, oracle, top2, offset);
+      let mid = this.lineAt(rightOffset, QueryType.ByPos, oracle, top2, offset2);
       if (from < mid.from)
-        this.left.forEachLine(from, Math.min(to, mid.from - 1), oracle, top2, offset, f);
+        this.left.forEachLine(from, Math.min(to, mid.from - 1), oracle, top2, offset2, f);
       if (mid.to >= from && mid.from <= to)
         f(mid);
       if (to > mid.to)
@@ -9236,12 +9236,12 @@ var HeightMapBranch = class extends HeightMap {
     this.length = left.length + this.break + right.length;
     return this;
   }
-  updateHeight(oracle, offset = 0, force = false, measured) {
-    let { left, right } = this, rightStart = offset + left.length + this.break, rebalance = null;
-    if (measured && measured.from <= offset + left.length && measured.more)
-      rebalance = left = left.updateHeight(oracle, offset, force, measured);
+  updateHeight(oracle, offset2 = 0, force = false, measured) {
+    let { left, right } = this, rightStart = offset2 + left.length + this.break, rebalance = null;
+    if (measured && measured.from <= offset2 + left.length && measured.more)
+      rebalance = left = left.updateHeight(oracle, offset2, force, measured);
     else
-      left.updateHeight(oracle, offset, force);
+      left.updateHeight(oracle, offset2, force);
     if (measured && measured.from <= rightStart + right.length && measured.more)
       rebalance = right = right.updateHeight(oracle, rightStart, force, measured);
     else
@@ -11654,8 +11654,8 @@ var EditorView = class _EditorView {
   for associating positions with DOM events. Will raise an error
   when `node` isn't part of the editor content.
   */
-  posAtDOM(node2, offset = 0) {
-    return this.docView.posFromDOM(node2, offset);
+  posAtDOM(node2, offset2 = 0) {
+    return this.docView.posFromDOM(node2, offset2);
   }
   posAtCoords(coords, precise = true) {
     this.readMeasured();
@@ -12930,9 +12930,9 @@ function absoluteColumn(view2, x) {
   return ref ? Math.round(Math.abs((ref.left - x) / view2.defaultCharacterWidth)) : -1;
 }
 function getPos(view2, event) {
-  let offset = view2.posAtCoords({ x: event.clientX, y: event.clientY }, false);
-  let line = view2.state.doc.lineAt(offset), off = offset - line.from;
-  let col = off > MaxOff ? -1 : off == line.length ? absoluteColumn(view2, event.clientX) : countColumn(line.text, view2.state.tabSize, offset - line.from);
+  let offset2 = view2.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+  let line = view2.state.doc.lineAt(offset2), off = offset2 - line.from;
+  let col = off > MaxOff ? -1 : off == line.length ? absoluteColumn(view2, event.clientX) : countColumn(line.text, view2.state.tabSize, offset2 - line.from);
   return { line: line.number, col, off };
 }
 function rectangleSelectionStyle(view2, event) {
@@ -13270,10 +13270,10 @@ var tooltipPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
       let arrow = tooltip.arrow ? tView.dom.querySelector(".cm-tooltip-arrow") : null;
       let arrowHeight = arrow ? 7 : 0;
       let width = size.right - size.left, height = (_a2 = knownHeight.get(tView)) !== null && _a2 !== void 0 ? _a2 : size.bottom - size.top;
-      let offset = tView.offset || noOffset, ltr = this.view.textDirection == Direction.LTR;
-      let left = size.width > space4.right - space4.left ? ltr ? space4.left : space4.right - size.width : ltr ? Math.max(space4.left, Math.min(pos.left - (arrow ? 14 : 0) + offset.x, space4.right - width)) : Math.min(Math.max(space4.left, pos.left - width + (arrow ? 14 : 0) - offset.x), space4.right - width);
+      let offset2 = tView.offset || noOffset, ltr = this.view.textDirection == Direction.LTR;
+      let left = size.width > space4.right - space4.left ? ltr ? space4.left : space4.right - size.width : ltr ? Math.max(space4.left, Math.min(pos.left - (arrow ? 14 : 0) + offset2.x, space4.right - width)) : Math.min(Math.max(space4.left, pos.left - width + (arrow ? 14 : 0) - offset2.x), space4.right - width);
       let above = this.above[i];
-      if (!tooltip.strictSide && (above ? pos.top - height - arrowHeight - offset.y < space4.top : pos.bottom + height + arrowHeight + offset.y > space4.bottom) && above == space4.bottom - pos.bottom > pos.top - space4.top)
+      if (!tooltip.strictSide && (above ? pos.top - height - arrowHeight - offset2.y < space4.top : pos.bottom + height + arrowHeight + offset2.y > space4.bottom) && above == space4.bottom - pos.bottom > pos.top - space4.top)
         above = this.above[i] = !above;
       let spaceVert = (above ? pos.top - space4.top : space4.bottom - pos.bottom) - arrowHeight;
       if (spaceVert < height && tView.resize !== false) {
@@ -13286,7 +13286,7 @@ var tooltipPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
       } else if (dom.style.height) {
         dom.style.height = "";
       }
-      let top2 = above ? pos.top - height - arrowHeight - offset.y : pos.bottom + arrowHeight + offset.y;
+      let top2 = above ? pos.top - height - arrowHeight - offset2.y : pos.bottom + arrowHeight + offset2.y;
       let right = left + width;
       if (tView.overlap !== true) {
         for (let r of others)
@@ -13301,7 +13301,7 @@ var tooltipPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
         setLeftStyle(dom, (left - measured.fixedLeft) / scaleX);
       }
       if (arrow) {
-        let arrowLeft = pos.left + (ltr ? offset.x : -offset.x) - (left + 14 - 7);
+        let arrowLeft = pos.left + (ltr ? offset2.x : -offset2.x) - (left + 14 - 7);
         arrow.style.left = arrowLeft / scaleX + "px";
       }
       if (tView.overlap !== true)
@@ -15934,7 +15934,7 @@ function balanceRange(balanceType, children, positions, from, to, start2, length
     /* Balance.BranchFactor */
   );
   let localChildren = [], localPositions = [];
-  function divide(children2, positions2, from2, to2, offset) {
+  function divide(children2, positions2, from2, to2, offset2) {
     for (let i = from2; i < to2; ) {
       let groupFrom = i, groupStart = positions2[i], groupSize = nodeSize(balanceType, children2[i]);
       i++;
@@ -15947,7 +15947,7 @@ function balanceRange(balanceType, children, positions, from, to, start2, length
       if (i == groupFrom + 1) {
         if (groupSize > maxChild) {
           let only = children2[groupFrom];
-          divide(only.children, only.positions, 0, only.children.length, positions2[groupFrom] + offset);
+          divide(only.children, only.positions, 0, only.children.length, positions2[groupFrom] + offset2);
           continue;
         }
         localChildren.push(children2[groupFrom]);
@@ -15955,7 +15955,7 @@ function balanceRange(balanceType, children, positions, from, to, start2, length
         let length2 = positions2[i - 1] + children2[i - 1].length - groupStart;
         localChildren.push(balanceRange(balanceType, children2, positions2, groupFrom, i, groupStart, length2, null, mkTree));
       }
-      localPositions.push(groupStart + offset - start2);
+      localPositions.push(groupStart + offset2 - start2);
     }
   }
   divide(children, positions, from, to, 0);
@@ -16014,11 +16014,11 @@ var TreeFragment = class _TreeFragment {
   [`applyChanges`](#common.TreeFragment^applyChanges) instead of
   calling this directly.
   */
-  constructor(from, to, tree, offset, openStart = false, openEnd = false) {
+  constructor(from, to, tree, offset2, openStart = false, openEnd = false) {
     this.from = from;
     this.to = to;
     this.tree = tree;
-    this.offset = offset;
+    this.offset = offset2;
     this.open = (openStart ? 1 : 0) | (openEnd ? 2 : 0);
   }
   /**
@@ -16346,8 +16346,8 @@ function materialize(cursor) {
   }
 }
 var StructureCursor = class {
-  constructor(root, offset) {
-    this.offset = offset;
+  constructor(root, offset2) {
+    this.offset = offset2;
     this.done = false;
     this.cursor = root.cursor(IterMode.IncludeAnonymous | IterMode.IgnoreMounts | IterMode.ExcludeBuffers);
   }
@@ -21321,7 +21321,7 @@ function joinClass(a4, b) {
 }
 function defaultPositionInfo(view2, list, option, info, space4, tooltip) {
   let rtl = view2.textDirection == Direction.RTL, left = rtl, narrow = false;
-  let side = "top", offset, maxWidth;
+  let side = "top", offset2, maxWidth;
   let spaceLeft = list.left - space4.left, spaceRight = space4.right - list.right;
   let infoWidth = info.right - info.left, infoHeight = info.bottom - info.top;
   if (left && spaceLeft < Math.min(infoWidth, spaceRight))
@@ -21329,7 +21329,7 @@ function defaultPositionInfo(view2, list, option, info, space4, tooltip) {
   else if (!left && spaceRight < Math.min(infoWidth, spaceLeft))
     left = true;
   if (infoWidth <= (left ? spaceLeft : spaceRight)) {
-    offset = Math.max(space4.top, Math.min(option.top, space4.bottom - infoHeight)) - list.top;
+    offset2 = Math.max(space4.top, Math.min(option.top, space4.bottom - infoHeight)) - list.top;
     maxWidth = Math.min(400, left ? spaceLeft : spaceRight);
   } else {
     narrow = true;
@@ -21340,16 +21340,16 @@ function defaultPositionInfo(view2, list, option, info, space4, tooltip) {
     );
     let spaceBelow = space4.bottom - list.bottom;
     if (spaceBelow >= infoHeight || spaceBelow > list.top) {
-      offset = option.bottom - list.top;
+      offset2 = option.bottom - list.top;
     } else {
       side = "bottom";
-      offset = list.bottom - option.top;
+      offset2 = list.bottom - option.top;
     }
   }
   let scaleY = (list.bottom - list.top) / tooltip.offsetHeight;
   let scaleX = (list.right - list.left) / tooltip.offsetWidth;
   return {
-    style: `${side}: ${offset / scaleY}px; max-width: ${maxWidth / scaleX}px`,
+    style: `${side}: ${offset2 / scaleY}px; max-width: ${maxWidth / scaleX}px`,
     class: "cm-completionInfo-" + (narrow ? rtl ? "left-narrow" : "right-narrow" : left ? "left" : "right")
   };
 }
@@ -24067,9 +24067,9 @@ var InputStream = class {
   /**
   @internal
   */
-  resolveOffset(offset, assoc) {
+  resolveOffset(offset2, assoc) {
     let range = this.range, index = this.rangeIndex;
-    let pos = this.pos + offset;
+    let pos = this.pos + offset2;
     while (pos < range.from) {
       if (!index)
         return null;
@@ -24108,13 +24108,13 @@ var InputStream = class {
   cause invalid reparses when looking backward more than 25 code
   units, since the library does not track lookbehind.
   */
-  peek(offset) {
-    let idx = this.chunkOff + offset, pos, result;
+  peek(offset2) {
+    let idx = this.chunkOff + offset2, pos, result;
     if (idx >= 0 && idx < this.chunk.length) {
-      pos = this.pos + offset;
+      pos = this.pos + offset2;
       result = this.chunk.charCodeAt(idx);
     } else {
-      let resolved = this.resolveOffset(offset, 1);
+      let resolved = this.resolveOffset(offset2, 1);
       if (resolved == null)
         return -1;
       pos = resolved;
@@ -25440,14 +25440,14 @@ function nameChar(ch) {
 var cachedName = null;
 var cachedInput = null;
 var cachedPos = 0;
-function tagNameAfter(input, offset) {
-  let pos = input.pos + offset;
+function tagNameAfter(input, offset2) {
+  let pos = input.pos + offset2;
   if (cachedPos == pos && cachedInput == input) return cachedName;
-  let next = input.peek(offset), name2 = "";
+  let next = input.peek(offset2), name2 = "";
   for (; ; ) {
     if (!nameChar(next)) break;
     name2 += String.fromCharCode(next);
-    next = input.peek(++offset);
+    next = input.peek(++offset2);
   }
   cachedInput = input;
   cachedPos = pos;
@@ -30643,16 +30643,16 @@ function appendCode(parent, text, language3 = "") {
     code.textContent = text;
     return;
   }
-  let offset = 0;
+  let offset2 = 0;
   highlightTree(parser8.parse(text), [classHighlighter, memberHighlighter], (from, to, classes) => {
-    if (from > offset) code.append(text.slice(offset, from));
+    if (from > offset2) code.append(text.slice(offset2, from));
     const span = document.createElement("span");
     span.className = classes;
     span.textContent = text.slice(from, to);
     code.append(span);
-    offset = to;
+    offset2 = to;
   });
-  code.append(text.slice(offset));
+  code.append(text.slice(offset2));
 }
 function appendText2(parent, text, tokens) {
   if (tokens) appendTokens(parent, tokens);
@@ -30744,8 +30744,8 @@ var HoverFlight = class {
 var hoverFlight = ViewPlugin.fromClass(HoverFlight, { eventHandlers: {
   mousemove(event, editor) {
     if (!this.pending) return;
-    const offset = editor.posAtCoords({ x: event.clientX, y: event.clientY });
-    if (offset === null || offset < this.pending.from || offset > this.pending.to) this.cancel();
+    const offset2 = editor.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (offset2 === null || offset2 < this.pending.from || offset2 > this.pending.to) this.cancel();
   },
   mouseleave() {
     this.cancel();
@@ -30761,10 +30761,10 @@ function dismissSymbolHover(view2) {
   return true;
 }
 function symbolHover(lookup) {
-  return [hoverFlight, hoverTooltip(async (editor, offset, side) => {
-    const word = editor.state.wordAt(offset);
+  return [hoverFlight, hoverTooltip(async (editor, offset2, side) => {
+    const word = editor.state.wordAt(offset2);
     const flight = editor.plugin(hoverFlight);
-    if (!word || !flight || side < 0 && offset === word.from || side > 0 && offset === word.to) return null;
+    if (!word || !flight || side < 0 && offset2 === word.from || side > 0 && offset2 === word.to) return null;
     flight.cancel();
     const pending = { from: word.from, to: word.to, controller: new AbortController() };
     flight.pending = pending;
@@ -30780,6 +30780,66 @@ function symbolHover(lookup) {
       if (flight.pending === pending) flight.pending = void 0;
     }
   }, { hoverTime: 350, hideOnChange: true })];
+}
+
+// editor/symbol-completion.ts
+var kinds = { 2: "method", 3: "function", 4: "function", 5: "property", 6: "variable", 7: "class", 8: "interface", 9: "namespace", 10: "property", 13: "enum", 14: "keyword", 21: "constant", 25: "type" };
+function offset(doc3, { line, character }) {
+  if (!Number.isInteger(line) || line < 0 || line >= doc3.lines || !Number.isInteger(character) || character < 0) return void 0;
+  const row = doc3.line(line + 1);
+  return character <= row.length ? row.from + character : void 0;
+}
+function symbolCompletion(lookup) {
+  return autocompletion({ override: [async (context) => {
+    const { state, pos } = context;
+    if (state.readOnly || state.selection.ranges.length !== 1 || !state.selection.main.empty) return null;
+    const { doc: doc3 } = state;
+    const prefix = context.matchBefore(/[$\p{ID_Continue}]+$/u);
+    const previous = doc3.sliceString(Math.max(0, pos - 1), pos);
+    const triggerCharacter = !context.explicit && /[.<:@]/.test(previous) ? previous : void 0;
+    if (!prefix && !triggerCharacter && !context.explicit) return null;
+    const line = doc3.lineAt(pos);
+    const controller = new AbortController();
+    context.addEventListener("abort", () => controller.abort(), { onDocChange: true });
+    let items;
+    try {
+      items = await lookup({ position: { line: line.number - 1, character: pos - line.from }, triggerCharacter }, controller.signal);
+    } catch {
+      return null;
+    }
+    if (context.aborted || !items.length) return null;
+    const from = prefix?.from ?? pos;
+    const options = [];
+    for (const item of items) {
+      const start2 = item.range ? offset(doc3, item.range.start) : from;
+      const end = item.range ? offset(doc3, item.range.end) : pos;
+      if (start2 === void 0 || end === void 0 || start2 > pos || end < pos) continue;
+      const edits = [{ from: start2, to: end, insert: item.insertText }];
+      for (const edit of item.additionalTextEdits ?? []) {
+        const from2 = offset(doc3, edit.range.start);
+        const to = offset(doc3, edit.range.end);
+        if (from2 === void 0 || to === void 0 || from2 > to) break;
+        edits.push({ from: from2, to, insert: edit.newText });
+      }
+      if (edits.length !== 1 + (item.additionalTextEdits?.length ?? 0)) continue;
+      edits.sort((a4, b) => a4.from - b.from || a4.to - b.to);
+      if (edits.some((edit, index) => index > 0 && edits[index - 1].to > edit.from)) continue;
+      const leading = start2 < from ? doc3.sliceString(start2, from) : "";
+      const label = item.filterText?.startsWith(leading) ? item.filterText.slice(leading.length) : item.filterText ?? item.label;
+      options.push({
+        label,
+        displayLabel: item.label,
+        detail: item.detail,
+        type: item.kind === void 0 ? void 0 : kinds[item.kind],
+        apply(view2, completion) {
+          if (view2.state.doc !== doc3 || view2.state.readOnly || view2.state.selection.main.head !== pos) return;
+          const changes = view2.state.changes(edits);
+          view2.dispatch({ changes, selection: { anchor: changes.mapPos(end, 1) }, annotations: pickedCompletion.of(completion), userEvent: "input.complete" });
+        }
+      });
+    }
+    return options.length ? { from, options } : null;
+  }] });
 }
 
 // src/candidates.ts
@@ -31007,8 +31067,8 @@ var TargetPicker = class {
       else this.previewView = new EditorView({ parent: this.previewHost, state });
       const point = source.range.start;
       const line = this.previewView.state.doc.line(Math.max(1, Math.min(this.previewView.state.doc.lines, point.line + 1)));
-      const offset = line.from + Math.min(line.length, point.character);
-      this.previewView.dispatch({ selection: { anchor: offset }, effects: EditorView.scrollIntoView(offset, { y: "center" }) });
+      const offset2 = line.from + Math.min(line.length, point.character);
+      this.previewView.dispatch({ selection: { anchor: offset2 }, effects: EditorView.scrollIntoView(offset2, { y: "center" }) });
     } catch (error) {
       if (!request2.signal.aborted && !this.closed) this.previewPath.textContent = `Cannot preview: ${error instanceof Error ? error.message : error}`;
     }
@@ -31117,6 +31177,7 @@ var bindingVersion = 0;
 var editMode = new Compartment();
 var languageMode = new Compartment();
 var semanticMode = new Compartment();
+var completionMode = new Compartment();
 var language2 = "java";
 var picker;
 function virtualMode(open) {
@@ -31156,11 +31217,13 @@ var theme2 = EditorView.theme({
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "var(--ui-selected)" },
   "&.cm-focused": { outline: "none" },
   ".cm-panels": { backgroundColor: "var(--orca-card)", color: "var(--orca-foreground)" },
+  ".cm-tooltip-autocomplete": { backgroundColor: "var(--ui-bg)", color: "var(--ui-text)", borderColor: "var(--ui-border)", borderRadius: "5px" },
+  ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "var(--ui-selected)", color: "var(--ui-text)" },
   ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--orca-primary) 30%, transparent)" }
 });
-function position(offset) {
-  const line = view.state.doc.lineAt(offset);
-  return { line: line.number - 1, character: offset - line.from };
+function position(offset2) {
+  const line = view.state.doc.lineAt(offset2);
+  return { line: line.number - 1, character: offset2 - line.from };
 }
 function selection() {
   const selected = view.state.selection.main;
@@ -31170,11 +31233,11 @@ function viewport() {
   return { top: view.scrollDOM.scrollTop, left: view.scrollDOM.scrollLeft };
 }
 function reveal(range, editor = view, scroll, done) {
-  const offset = (point) => {
+  const offset2 = (point) => {
     const line = editor.state.doc.line(Math.max(1, Math.min(editor.state.doc.lines, point.line + 1)));
     return line.from + Math.min(line.length, Math.max(0, point.character));
   };
-  const anchor = offset(range.start), head = offset(range.end);
+  const anchor = offset2(range.start), head = offset2(range.end);
   editor.dispatch({ selection: { anchor, head }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
   editor.requestMeasure({
     read: () => ({ top: editor.lineBlockAt(anchor).top, height: editor.scrollDOM.clientHeight }),
@@ -31217,12 +31280,22 @@ async function hoverAt(position2, signal) {
   const result = await request("hover", { position: position2 }, signal);
   return binding === bindingVersion ? result : null;
 }
+var webCompletion = symbolCompletion(async ({ position: position2, triggerCharacter }, signal) => {
+  if (!connected || connecting || busy || !serverReady) return [];
+  const binding = bindingVersion;
+  if (synchronize !== void 0) await syncDocument();
+  else if (syncInFlight) await syncInFlight;
+  if (!connected || signal.aborted || binding !== bindingVersion) return [];
+  const items = await request("completion", { position: position2, ...triggerCharacter ? { triggerCharacter } : {} }, signal);
+  return binding === bindingVersion ? items : [];
+});
 function createState(text) {
   return EditorState.create({
     doc: text,
     extensions: [
       languageMode.of(codeEditor(language2)),
       semanticMode.of([]),
+      completionMode.of([]),
       theme2,
       editMode.of(EditorState.readOnly.of(doc2.readOnly)),
       EditorView.contentAttributes.of({ "aria-label": "Code", spellcheck: "false" }),
@@ -31298,7 +31371,7 @@ function createState(text) {
           return true;
         } },
         { key: "Escape", run: (editor) => {
-          if (!dismissSymbolHover(editor)) closeResults();
+          if (!closeCompletion(editor) && !dismissSymbolHover(editor)) closeResults();
           return true;
         } }
       ])),
@@ -31330,6 +31403,7 @@ var view = new EditorView({ parent: element("editor"), state: createState(doc2.v
 marks2.view = Math.round(performance.now());
 doc2.onReplace((text) => {
   picker?.close();
+  closeCompletion(view);
   dismissSymbolHover(view);
   activeRequest?.abort();
   activeRequest = void 0;
@@ -31389,7 +31463,11 @@ async function connect(chosenPath) {
     view.dispatch({ effects: languageMode.reconfigure(codeEditor(language2)) });
     view.dispatch({ effects: semanticMode.reconfigure(language2 === "java" ? semanticHighlighting((text, signal) => request("semantic", { text }, signal)) : []) });
     const librarySource = /[\\/]\.orcaj[\\/]sources[\\/]/.test(result.path);
-    view.dispatch({ effects: editMode.reconfigure(EditorState.readOnly.of(doc2.readOnly || librarySource)) });
+    const readOnly2 = doc2.readOnly || librarySource;
+    view.dispatch({ effects: [
+      editMode.reconfigure(EditorState.readOnly.of(readOnly2)),
+      completionMode.reconfigure(!readOnly2 && ["typescript", "tsx", "javascript", "jsx", "vue"].includes(language2) ? webCompletion : [])
+    ] });
     element("language-name").textContent = librarySource ? `${languageName(language2)} \xB7 read-only` : languageName(language2);
     connected = true;
     enabled();
