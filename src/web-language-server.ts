@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync, statSync, watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createRequire as createRuntimeRequire } from 'node:module';
@@ -12,6 +12,19 @@ import { normalizeLocations, type HoverResult, type NavigationKind, type Positio
 import { uniqueTargets } from './candidates';
 import { callerTargets, flattenSymbols } from './symbols';
 import { vueOptionsNavigation } from './vue-options';
+
+function languageServerExecutable(): string {
+  // Orca's compiled Bun worker is an application binary, not a script runner.
+  if (!('bun' in process.versions)) return process.execPath;
+
+  const executable = process.platform === 'win32' ? 'node.exe' : 'node';
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!path.isAbsolute(dir)) continue;
+    const candidate = path.join(dir, executable);
+    if (statSync(candidate, { throwIfNoEntry: false })?.isFile()) return candidate;
+  }
+  throw new Error('The Vue / TypeScript analysis service needs Node.js on the Orca application PATH.');
+}
 
 /** Vue's standalone service handles both SFC virtual documents and JS/TS projects. */
 export class WebLanguageServer implements NavigationServer {
@@ -29,10 +42,11 @@ export class WebLanguageServer implements NavigationServer {
   constructor(readonly root: string, private progress: Progress, private log: Progress = () => {}) {}
 
   private async launch(): Promise<void> {
+    const executable = languageServerExecutable();
     const modules = await webRuntimeModules(this.progress);
     this.runtimeModules = modules;
     this.progress('Starting the Vue / TypeScript analysis service…');
-    const child = spawn(process.execPath, [path.join(modules, '@vue/language-server/bin/vue-language-server.js'), '--stdio'], { cwd: this.root, env: { ...childEnv(), ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}) }, stdio: 'pipe' });
+    const child = spawn(executable, [path.join(modules, '@vue/language-server/bin/vue-language-server.js'), '--stdio'], { cwd: this.root, env: { ...childEnv(), ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}) }, stdio: 'pipe' });
     this.child = child;
     child.stderr.on('data', (chunk) => { this.stderr = (this.stderr + String(chunk)).slice(-4000); });
     const connection = createMessageConnection(new StreamMessageReader(child.stdout), new StreamMessageWriter(child.stdin));

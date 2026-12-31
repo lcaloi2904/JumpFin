@@ -4622,7 +4622,7 @@ var LanguageServer = class {
 // src/web-language-server.ts
 var import_node3 = __toESM(require_node(), 1);
 import { spawn as spawn3 } from "node:child_process";
-import { existsSync as existsSync5, watch } from "node:fs";
+import { existsSync as existsSync5, statSync, watch } from "node:fs";
 import path8 from "node:path";
 import { pathToFileURL as pathToFileURL3 } from "node:url";
 import { createRequire as createRuntimeRequire } from "node:module";
@@ -4852,6 +4852,16 @@ function vueOptionsNavigation(ts, parse, uri, text, position, kind) {
 }
 
 // src/web-language-server.ts
+function languageServerExecutable() {
+  if (!("bun" in process.versions)) return process.execPath;
+  const executable = process.platform === "win32" ? "node.exe" : "node";
+  for (const dir of (process.env.PATH ?? "").split(path8.delimiter)) {
+    if (!path8.isAbsolute(dir)) continue;
+    const candidate = path8.join(dir, executable);
+    if (statSync(candidate, { throwIfNoEntry: false })?.isFile()) return candidate;
+  }
+  throw new Error("The Vue / TypeScript analysis service needs Node.js on the Orca application PATH.");
+}
 var WebLanguageServer = class {
   constructor(root, progress, log = () => {
   }) {
@@ -4870,10 +4880,11 @@ var WebLanguageServer = class {
   stderr = "";
   runtimeModules = "";
   async launch() {
+    const executable = languageServerExecutable();
     const modules = await webRuntimeModules(this.progress);
     this.runtimeModules = modules;
     this.progress("Starting the Vue / TypeScript analysis service\u2026");
-    const child = spawn3(process.execPath, [path8.join(modules, "@vue/language-server/bin/vue-language-server.js"), "--stdio"], { cwd: this.root, env: { ...childEnv(), ...process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {} }, stdio: "pipe" });
+    const child = spawn3(executable, [path8.join(modules, "@vue/language-server/bin/vue-language-server.js"), "--stdio"], { cwd: this.root, env: { ...childEnv(), ...process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {} }, stdio: "pipe" });
     this.child = child;
     child.stderr.on("data", (chunk) => {
       this.stderr = (this.stderr + String(chunk)).slice(-4e3);

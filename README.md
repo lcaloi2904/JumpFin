@@ -23,6 +23,7 @@ Find **OrcaJ** in Orca's plugin directory, or run `orca plugin install juansarna
 
 - **It runs with your user account** (`trusted-worker`), like any Orca plugin with its own process.
 - **Opening a project runs its build tooling.** The Java server imports Maven/Gradle projects (which can execute their build scripts) and the Vue/TypeScript server loads `tsconfig` plugins. Only open projects you trust.
+- **Vue, TypeScript and JavaScript analysis on Orca's Bun worker** requires Node.js on the Orca application's `PATH`. If you install Node.js while Orca is open, restart Orca so it picks up the updated `PATH`. Java analysis does not use Node.js.
 - **Downloads on first use**, each checked against a hash pinned in the plugin: Eclipse JDT LS 1.63.0 (download.eclipse.org), Eclipse Temurin JDK 25 when no Java 25+ is installed (github.com/adoptium), Lombok 1.18.42 (repo.maven.apache.org), and the Vue/TypeScript server packages (registry.npmjs.org, SHA-512 from `package-lock.json`). Everything goes to `~/.cache/orca-java-navigation`.
 - **A Java process stays running in the background** (about 1 GB of memory) so reopening files is instant. It stops by itself after 8 hours without use, at most 3 projects keep one, and *Reconnect language service* in the editor's `···` menu restarts it.
 - No telemetry: nothing about your code is sent anywhere.
