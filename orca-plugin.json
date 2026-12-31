@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "jumpfin",
   "name": "JumpFin",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "IntelliJ-style navigation for Java, TypeScript, JavaScript and Vue, plus type-aware autocomplete and hover documentation for web languages. Includes Spring navigation and a side-by-side Git commit reader.",
   "icon": "assets/icon.png",
   "cover": {

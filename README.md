@@ -35,7 +35,7 @@ Run `orca plugin install lcaloi2904/JumpFin@main` to install **JumpFin** from th
 
 ## Build from source
 
-Node 22+: `npm ci --ignore-scripts && npm run build && npm test`, then `npm run package` and `orca plugin install ./releases/jumpfin-0.6.0`.
+Node 22+: `npm ci --ignore-scripts && npm run build && npm test`, then `npm run package` and `orca plugin install ./releases/jumpfin-0.7.0`.
 
 ---
 
@@ -168,8 +168,8 @@ The real JDT LS integration tests cover cross-file definitions, overloaded metho
 
 ```sh
 npm run package
-orca plugin inspect ./releases/jumpfin-0.6.0 --json
-orca plugin install ./releases/jumpfin-0.6.0 --json
+orca plugin inspect ./releases/jumpfin-0.7.0 --json
+orca plugin install ./releases/jumpfin-0.7.0 --json
 ```
 
 ## License

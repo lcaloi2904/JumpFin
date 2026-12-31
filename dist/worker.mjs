@@ -4231,7 +4231,7 @@ var LanguageServer = class {
     try {
       const initialized = await this.request("initialize", {
         processId: process.pid,
-        clientInfo: { name: "JumpFin", version: "0.6.0" },
+        clientInfo: { name: "JumpFin", version: "0.7.0" },
         rootUri: pathToFileURL2(this.root).href,
         workspaceFolders: [{ uri: pathToFileURL2(this.root).href, name: path6.basename(this.root) }],
         capabilities: {
@@ -4756,7 +4756,7 @@ var WebLanguageServer = class {
     try {
       const initialized = await this.request("initialize", {
         processId: process.pid,
-        clientInfo: { name: "JumpFin", version: "0.6.0" },
+        clientInfo: { name: "JumpFin", version: "0.7.0" },
         rootUri: pathToFileURL3(this.root).href,
         workspaceFolders: [{ uri: pathToFileURL3(this.root).href, name: path8.basename(this.root) }],
         capabilities: {

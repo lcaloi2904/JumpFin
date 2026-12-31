@@ -116,7 +116,7 @@ export class LanguageServer {
     try {
       const initialized = await this.request<{ capabilities?: { semanticTokensProvider?: { legend?: TokenLegend } } }>('initialize', {
         processId: process.pid,
-        clientInfo: { name: 'JumpFin', version: '0.6.0' },
+        clientInfo: { name: 'JumpFin', version: '0.7.0' },
         rootUri: pathToFileURL(this.root).href,
         workspaceFolders: [{ uri: pathToFileURL(this.root).href, name: path.basename(this.root) }],
         capabilities: {

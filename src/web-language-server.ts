@@ -76,7 +76,7 @@ export class WebLanguageServer implements NavigationServer {
     try {
       const initialized = await this.request<{ capabilities: { completionProvider?: CompletionProvider } }>('initialize', {
         processId: process.pid,
-        clientInfo: { name: 'JumpFin', version: '0.6.0' },
+        clientInfo: { name: 'JumpFin', version: '0.7.0' },
         rootUri: pathToFileURL(this.root).href,
         workspaceFolders: [{ uri: pathToFileURL(this.root).href, name: path.basename(this.root) }],
         capabilities: {
